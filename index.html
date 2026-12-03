@@ -45,7 +45,7 @@ function vList(){$('#main').innerHTML=`<div class="card"><div class="row">
  ${U.role!=='xa'?`<div><label>Xã</label><select id="fx">${xaOpt()}</select></div>`:''}<div><label>Trạng thái</label><select id="fs">${stOpt}</select></div>
  <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button>':''}</div><div class="tw" id="lst"></div></div>`;loadList()}
 function loadList(){run(async()=>{const r=await call('qd_list',{ma_xa:($('#fx')||{}).value,trang_thai:$('#fs').value});
- $('#lst').innerHTML=`<table><tr><th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
+ if(!$('#lst'))return;$('#lst').innerHTML=`<table><tr><th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
  r.map(q=>`<tr><td>${esc(q.ten_xa)}</td><td>${esc(q.so_qd)}</td><td>${esc(q.ngay_qd)}</td><td>${esc(q.noi_dung)}</td><td class="n">${fmt(q.tong_xa)}</td><td class="n">${q.trang_thai==='DaNhapTabmis'?fmt(q.tong_kb):''}</td>
  <td><span class="tag ${q.trang_thai}">${ST[q.trang_thai]}</span>${q.ghi_chu_kb&&q.trang_thai==='TraLai'?`<div class="mu">${esc(q.ghi_chu_kb)}</div>`:''}</td><td><button class="b g" onclick="openQD('${q.id}')">Mở</button></td></tr>`).join('')+'</table>'})}
 function newQD(){E={qd:{so_qd:'',ngay_qd:'',noi_dung:'',trang_thai:'Nhap'},dong:[blank()]};go('edit')}
@@ -86,11 +86,11 @@ function vCmp(){$('#main').innerHTML=`<div class="card"><div class="row">${U.rol
  <div><label>Hiển thị</label><select id="cm" onchange="drawCmp()"><option value="qd">Theo quyết định</option><option value="dong">Theo từng dòng COA</option></select></div>
  <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="cd" onchange="drawCmp()">Chỉ dòng chênh lệch</label>
  <button class="b" onclick="loadCmp()">Xem</button><button class="b s" onclick="exportX()">Xuất Excel</button></div><div class="tw" id="cr"></div></div>`;loadCmp()}
-function loadCmp(){run(async()=>{CMP=await call('so_sanh',{ma_xa:($('#cx')||{}).value,trang_thai:$('#cs').value});drawCmp()})}
+function loadCmp(){run(async()=>{CMP=await call('so_sanh',{ma_xa:($('#cx')||{}).value,trang_thai:$('#cs').value});if($('#cr'))drawCmp()})}
 function cmpRows(){const dong=$('#cm').value==='dong';let r;
- if(dong)r=CMP.map(d=>({Xã:d.ten_xa,'Số QĐ':d.so_qd,'Ngày QĐ':d.ngay_qd,'Trạng thái':ST[d.trang_thai],'Mã ĐVQHNS':d.ma_dvqhns,'Tên đơn vị':d.ten_dv,Chương:d.chuong,'Ngành KT':d.nganh_kt,NDKT:d.ndkt,Nguồn:d.nguon,CTMT:d.ctmt,'Địa bàn':d.ma_dp,'Số xã':+d.so_tien_xa||0,'Số KB':d.trang_thai==='DaNhapTabmis'?+d.so_tien_kb||0:null}));
- else{const m={};CMP.forEach(d=>{const k=d.qd_id,o=m[k]=m[k]||{Xã:d.ten_xa,'Số QĐ':d.so_qd,'Ngày QĐ':d.ngay_qd,'Trạng thái':ST[d.trang_thai],'Số xã':0,'Số KB':d.trang_thai==='DaNhapTabmis'?0:null};o['Số xã']+=+d.so_tien_xa||0;if(o['Số KB']!==null)o['Số KB']+=+d.so_tien_kb||0});r=Object.values(m)}
- r.forEach(o=>o['Chênh lệch']=o['Số KB']===null?null:o['Số xã']-o['Số KB']);return $('#cd').checked?r.filter(o=>o['Chênh lệch']):r}
+ if(dong)r=CMP.map(d=>({Xã:d.ten_xa,'Số QĐ':d.so_qd,'Ngày QĐ':d.ngay_qd,'Trạng thái':ST[d.trang_thai],'Mã ĐVQHNS':d.ma_dvqhns,'Tên đơn vị':d.ten_dv,Chương:d.chuong,'Ngành KT':d.nganh_kt,NDKT:d.ndkt,Nguồn:d.nguon,CTMT:d.ctmt,'Địa bàn':d.ma_dp,'Số xã':+d.so_tien_xa||0,'Số KB':d.trang_thai==='DaNhapTabmis'?+d.so_tien_kb||0:0}));
+ else{const m={};CMP.forEach(d=>{const k=d.qd_id,o=m[k]=m[k]||{Xã:d.ten_xa,'Số QĐ':d.so_qd,'Ngày QĐ':d.ngay_qd,'Trạng thái':ST[d.trang_thai],'Số xã':0,'Số KB':0};o['Số xã']+=+d.so_tien_xa||0;if(d.trang_thai==='DaNhapTabmis')o['Số KB']+=+d.so_tien_kb||0});r=Object.values(m)}
+ r.forEach(o=>o['Chênh lệch']=o['Số xã']-o['Số KB']);return $('#cd').checked?r.filter(o=>o['Chênh lệch']):r}
 function drawCmp(){const r=cmpRows();if(!r.length){$('#cr').innerHTML='<p class="mu">Chưa có dữ liệu</p>';return}const h=Object.keys(r[0]);
  $('#cr').innerHTML='<table><tr>'+h.map(k=>`<th class="${['Số xã','Số KB','Chênh lệch'].includes(k)?'n':''}">${k}</th>`).join('')+'</tr>'+r.map(o=>'<tr>'+h.map(k=>{const n=['Số xã','Số KB','Chênh lệch'].includes(k);return `<td class="n${k==='Chênh lệch'&&o[k]?' diff':''}" ${n?'':'style="text-align:left"'}>${n?(o[k]===null?'':fmt(o[k])):esc(o[k])}</td>`}).join('')+'</tr>').join('')+
  `<tr><th colspan="${h.length-3}">Tổng</th><th class="n">${fmt(r.reduce((s,o)=>s+o['Số xã'],0))}</th><th class="n">${fmt(r.reduce((s,o)=>s+(o['Số KB']||0),0))}</th><th class="n">${fmt(r.reduce((s,o)=>s+(o['Chênh lệch']||0),0))}</th></tr></table>`}
