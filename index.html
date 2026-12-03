@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi"><head><title>Dự toán Xã – Kho bạc</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8">
+<!-- Dự toán Xã – Kho bạc | Tác giả: Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25 -->
+<html lang="vi"><head><title>Dự toán Xã – Kho bạc</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><meta name="author" content="Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--tx:#1d2733;--mu:#6b7785;--pr:#0b5cad;--bd:#dde3ea;--ok:#157f3b;--er:#c0392b;--wa:#b7791f}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Arial;background:var(--bg);color:var(--tx)}
@@ -15,10 +16,10 @@ button.b.g{background:#fff;color:var(--pr);border:1px solid var(--pr)}button.b.r
 th{background:#eef2f7;position:sticky;top:0}td.n,th.n{text-align:right;white-space:nowrap}td input{width:100%;min-width:56px;padding:3px 5px}td:nth-child(2) input{min-width:90px}td:nth-child(3) input{min-width:150px}td input[type=number]{min-width:125px}
 .tag{padding:2px 8px;border-radius:10px;font-size:12px;background:#e8edf3}.tag.DaGui{background:#fff3cd;color:var(--wa)}.tag.DaNhapTabmis{background:#d9f2e1;color:var(--ok)}.tag.TraLai{background:#fde0dc;color:var(--er)}
 .diff{background:#fde0dc;font-weight:600}.hide{display:none}.mu{color:var(--mu)}
-#login{max-width:340px;margin:12vh auto}#login input{width:100%;margin-bottom:10px}
+.au{text-align:center;color:var(--mu);font-size:12px;margin:14px 0 0}footer.au{padding:14px 16px 22px;margin:0}#login{max-width:340px;margin:12vh auto}#login input{width:100%;margin-bottom:10px}
 </style></head><body>
-<div id="login" class="card"><h2>Đăng nhập</h2><label>Tài khoản</label><input id="lu" autocomplete="username"><label>Mật khẩu</label><input id="lp" type="password" autocomplete="current-password"><button class="b" style="width:100%" onclick="doLogin()">Đăng nhập</button></div>
-<div id="app" class="hide"><header><h1>Dự toán Xã – Kho bạc</h1><nav id="nav"></nav><span id="who"></span><button class="b g" onclick="location.reload()">Thoát</button></header><main id="main"></main></div>
+<div id="login" class="card"><h2>Đăng nhập</h2><label>Tài khoản</label><input id="lu" autocomplete="username"><label>Mật khẩu</label><input id="lp" type="password" autocomplete="current-password"><button class="b" style="width:100%" onclick="doLogin()">Đăng nhập</button><p class="au">Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></p></div>
+<div id="app" class="hide"><header><h1>Dự toán Xã – Kho bạc</h1><nav id="nav"></nav><span id="who"></span><button class="b g" onclick="location.reload()">Thoát</button></header><main id="main"></main><footer class="au">Phần mềm Dự toán Xã – Kho bạc · Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></footer></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 let T=null,U=null,XA=[],E=null,V='qd';
