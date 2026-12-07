@@ -19,16 +19,17 @@ th{background:#eef2f7;position:sticky;top:0}td.n,th.n{text-align:right;white-spa
 .au{text-align:center;color:var(--mu);font-size:12px;margin:14px 0 0}footer.au{padding:14px 16px 22px;margin:0}#login{max-width:340px;margin:12vh auto}#login input{width:100%;margin-bottom:10px}
 </style></head><body>
 <div id="login" class="card"><h2>Đăng nhập</h2><label>Tài khoản</label><input id="lu" autocomplete="username"><label>Mật khẩu</label><input id="lp" type="password" autocomplete="current-password"><button class="b" style="width:100%" onclick="doLogin()">Đăng nhập</button><p class="au">Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></p></div>
-<div id="app" class="hide"><header><h1>Dự toán Xã – Kho bạc</h1><nav id="nav"></nav><span id="who"></span><button class="b g" onclick="location.reload()">Thoát</button></header><main id="main"></main><footer class="au">Phần mềm Dự toán Xã – Kho bạc · Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></footer></div>
+<div id="app" class="hide"><datalist id="dlNganh"></datalist><header><h1>Dự toán Xã – Kho bạc</h1><nav id="nav"></nav><span id="who"></span><button class="b g" onclick="location.reload()">Thoát</button></header><main id="main"></main><footer class="au">Phần mềm Dự toán Xã – Kho bạc · Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></footer></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-let T=null,U=null,XA=[],E=null,V='qd';
+let T=null,U=null,XA=[],NVC=[],CFG={},E=null,V='qd';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('vi-VN'),ST={Nhap:'Đang soạn',DaGui:'Chờ KB nhập',DaNhapTabmis:'Đã nhập TABMIS',TraLai:'KB trả lại'};
 const ROLE={admin:'Quản trị',gdv:'Giao dịch viên',xa:'Đơn vị xã'};
 const COLS=[['ma_dvqhns','Mã ĐVQHNS'],['ten_dv','Tên đơn vị'],['chuong','Chương'],['nganh_kt','Ngành KT'],['ndkt','NDKT'],['nguon','Nguồn'],['ctmt','CTMT'],['ma_dp','Địa bàn']];
 const API_URL='https://script.google.com/macros/s/AKfycbxUfX3GMq202NnBtXilNsL_IrMoxudTfIvlc8aoHu_lwfOCJFNCfdH0OkOB0m05_jmmsQ/exec'; // URL dạng https://script.google.com/macros/s/.../exec
+async function refreshInit(){const i=await call('init');XA=i.xa;NVC=i.nvc||[];CFG=i.cfg||{};$('#dlNganh').innerHTML=NVC.map(n=>`<option value="${esc(n.khoan)}">${esc(n.ten_chi_tieu)}</option>`).join('')}
 async function call(a,p){
  const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({action:a,token:T,payload:p||{}})}); // không đặt header để tránh preflight CORS
  const r=await res.json();if(!r.ok)throw new Error(r.error);return r.data}
@@ -37,7 +38,7 @@ const xaName=m=>(XA.find(x=>x.ma_xa==m)||{}).ten_xa||m;
 const xaOpt=(all=true,sel='')=>(all?'<option value="">-- Tất cả xã --</option>':'')+XA.map(x=>`<option value="${esc(x.ma_xa)}" ${x.ma_xa==sel?'selected':''}>${esc(x.ten_xa)} (${esc(x.ma_xa)})</option>`).join('');
 const stOpt='<option value="">-- Mọi trạng thái --</option>'+Object.entries(ST).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 $('#lp').addEventListener('keydown',e=>e.key==='Enter'&&doLogin());
-function doLogin(){run(async()=>{const r=await call('login',{username:$('#lu').value,password:$('#lp').value});T=r.token;U=r.user;const i=await call('init');XA=i.xa;
+function doLogin(){run(async()=>{const r=await call('login',{username:$('#lu').value,password:$('#lp').value});T=r.token;U=r.user;await refreshInit();
  $('#login').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=`${U.hoten} (${ROLE[U.role]})`;go('qd')})}
 function go(v){V=v;const tabs=[['qd','Quyết định'],['cmp','So sánh XÃ – KB']].concat(U.role==='admin'?[['ad','Quản trị']]:[]);
  $('#nav').innerHTML=tabs.map(([k,t])=>`<button class="${k===V||(V==='edit'&&k==='qd')?'on':''}" onclick="go('${k}')">${t}</button>`).join('');
@@ -45,13 +46,13 @@ function go(v){V=v;const tabs=[['qd','Quyết định'],['cmp','So sánh XÃ –
 /* ===== DANH SÁCH QĐ ===== */
 function vList(){$('#main').innerHTML=`<div class="card"><div class="row">
  ${U.role!=='xa'?`<div><label>Xã</label><select id="fx">${xaOpt()}</select></div>`:''}<div><label>Trạng thái</label><select id="fs">${stOpt}</select></div>
- <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button>':'<button class="b s" onclick="waExport()">⬇ Xuất WebADI (QĐ đã tích)</button><button class="b g" onclick="waCfg()">Tham số WebADI</button>'}</div>
+ <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button><button class="b g" onclick="phieuExport()">⬇ Xuất phiếu nhập DT (QĐ đã tích)</button>':'<button class="b s" onclick="waExport()">⬇ Xuất WebADI (QĐ đã tích)</button><button class="b g" onclick="phieuExport()">⬇ Xuất phiếu nhập DT</button><button class="b g" onclick="waCfg()">Tham số WebADI</button>'}</div>
  ${U.role!=='xa'?`<div id="wacfg" class="card hide" style="background:#f7f9fc"><div class="row"><div><label>Mã KBNN (đoạn mã KB)</label><input id="wk" size="6"></div><div><label>Số hiệu lô</label><input id="wl" size="8"></div><div><label>Ngày lô</label><input id="wd" type="date"></div>
- <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="wn">Đưa NDKT của xã vào dòng 9527 (mặc định để 0000)</label><button class="b" onclick="waSave()">Lưu tham số</button></div><div class="mu">Tích chọn các QĐ ở cột đầu bảng rồi bấm "Xuất WebADI". Chỉ QĐ xã đã gửi mới xuất được.</div></div>`:''}
+ <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="wn">Đưa NDKT của xã vào dòng 9527 (mặc định để 0000)</label><button class="b" onclick="waSave()">Lưu mã KB &amp; số lô</button></div><div class="mu">Tích chọn các QĐ ở cột đầu bảng rồi bấm "Xuất WebADI" hoặc "Xuất phiếu nhập DT". Chỉ QĐ xã đã gửi mới xuất được.</div></div>`:''}
  <div class="tw" id="lst"></div></div>`;loadList()}
 function loadList(){run(async()=>{const r=await call('qd_list',{ma_xa:($('#fx')||{}).value,trang_thai:$('#fs').value});
- if(!$('#lst'))return;$('#lst').innerHTML=`<table><tr>${U.role!=='xa'?'<th><input type="checkbox" onchange="document.querySelectorAll(\'.ck\').forEach(c=>c.checked=this.checked)"></th>':''}<th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
- r.map(q=>`<tr>${U.role!=='xa'?`<td>${['DaGui','DaNhapTabmis'].includes(q.trang_thai)?`<input type="checkbox" class="ck" value="${q.id}">`:''}</td>`:''}<td>${esc(q.ten_xa)}</td><td>${esc(q.so_qd)}</td><td>${esc(q.ngay_qd)}</td><td>${esc(q.noi_dung)}</td><td class="n">${fmt(q.tong_xa)}</td><td class="n">${q.trang_thai==='DaNhapTabmis'?fmt(q.tong_kb):''}</td>
+ if(!$('#lst'))return;$('#lst').innerHTML=`<table><tr>${true?'<th><input type="checkbox" onchange="document.querySelectorAll(\'.ck\').forEach(c=>c.checked=this.checked)"></th>':''}<th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
+ r.map(q=>`<tr>${true?`<td>${(U.role==='xa'||['DaGui','DaNhapTabmis'].includes(q.trang_thai))?`<input type="checkbox" class="ck" value="${q.id}">`:''}</td>`:''}<td>${esc(q.ten_xa)}</td><td>${esc(q.so_qd)}</td><td>${esc(q.ngay_qd)}</td><td>${esc(q.noi_dung)}</td><td class="n">${fmt(q.tong_xa)}</td><td class="n">${q.trang_thai==='DaNhapTabmis'?fmt(q.tong_kb):''}</td>
  <td><span class="tag ${q.trang_thai}">${ST[q.trang_thai]}</span>${q.ghi_chu_kb&&q.trang_thai==='TraLai'?`<div class="mu">${esc(q.ghi_chu_kb)}</div>`:''}</td><td><button class="b g" onclick="openQD('${q.id}')">Mở</button></td></tr>`).join('')+'</table>'})}
 function newQD(){E={qd:{so_qd:'',ngay_qd:'',noi_dung:'',trang_thai:'Nhap'},dong:[blank()]};go('edit')}
 function blank(){return{ma_dvqhns:'',ten_dv:'',chuong:'',nganh_kt:'',ndkt:'',nguon:'',ctmt:'',ma_dp:'',so_tien_xa:0}}
@@ -65,10 +66,11 @@ function vEdit(){const q=E.qd,xaMode=U.role==='xa',ed=xaMode&&['Nhap','TraLai'].
  ${ed?`<details class="row"><summary>Dán từ Excel (9 cột: ${COLS.map(c=>c[1]).join(' | ')} | Số tiền)</summary><textarea id="paste" rows="4" style="width:100%"></textarea><button class="b g" onclick="pasteRows()">Thêm các dòng đã dán</button></details>`:''}
  <div class="tw"><table id="dt"></table></div><div class="row" style="margin-top:10px" id="act"></div></div>`;drawLines(ed,kb);
  $('#act').innerHTML=ed?`<button class="b g" onclick="addLine()">+ Thêm dòng</button><button class="b" onclick="saveQD(false)">Lưu nháp</button><button class="b s" onclick="saveQD(true)">Lưu & gửi KB</button>${q.id?'<button class="b r" onclick="delQD()">Xoá QĐ</button>':''}`:
- kb?`<button class="b g" onclick="waExport([E.qd.id])">⬇ Xuất WebADI</button><button class="b g" onclick="kbCopy()">Lấy số xã làm số KB</button><button class="b" onclick="kbDo('luu_kb')">Lưu số KB</button>${q.trang_thai==='DaGui'?`<button class="b s" onclick="kbDo('nhap')">✔ Đã nhập TABMIS</button><button class="b r" onclick="kbTra()">Trả lại xã</button>`:'<button class="b g" onclick="kbDo(\'mo\')">Mở lại</button>'}`:''}
+ kb?`<button class="b g" onclick="waExport([E.qd.id])">⬇ Xuất WebADI</button><button class="b g" onclick="kbCopy()">Lấy số xã làm số KB</button><button class="b" onclick="kbDo('luu_kb')">Lưu số KB</button>${q.trang_thai==='DaGui'?`<button class="b s" onclick="kbDo('nhap')">✔ Đã nhập TABMIS</button><button class="b r" onclick="kbTra()">Trả lại xã</button>`:'<button class="b g" onclick="kbDo(\'mo\')">Mở lại</button>'}`:'';
+ if(E.qd.id)$('#act').insertAdjacentHTML('beforeend','<button class="b g" onclick="phieuExport([E.qd.id])">⬇ Xuất phiếu nhập DT</button>')}
 function drawLines(ed,kb){const showKb=!ed&&U.role!=='xa';
  $('#dt').innerHTML=`<tr><th>#</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th class="n">Số xã nhập</th>${showKb?'<th class="n">Số KB nhập</th><th class="n">Chênh lệch</th>':''}${ed?'<th></th>':''}</tr>`+
- E.dong.map((d,i)=>`<tr><td>${i+1}</td>${COLS.map(c=>`<td>${ed?`<input value="${esc(d[c[0]])}" oninput="E.dong[${i}].${c[0]}=this.value">`:esc(d[c[0]])}</td>`).join('')}
+ E.dong.map((d,i)=>`<tr><td>${i+1}</td>${COLS.map(c=>`<td>${ed?`<input ${c[0]==='nganh_kt'?'list="dlNganh" ':''}value="${esc(d[c[0]])}" oninput="E.dong[${i}].${c[0]}=this.value">`:esc(d[c[0]])}</td>`).join('')}
  <td class="n">${ed?`<input type="number" step="1" value="${d.so_tien_xa}" oninput="E.dong[${i}].so_tien_xa=this.value;tot()">`:fmt(d.so_tien_xa)}</td>
  ${showKb?`<td class="n">${kb?`<input type="number" step="1" value="${d.so_tien_kb}" oninput="E.dong[${i}].so_tien_kb=this.value;tot()">`:fmt(d.so_tien_kb)}</td><td class="n ${Number(d.so_tien_xa)!=Number(d.so_tien_kb)?'diff':''}">${fmt(d.so_tien_xa-d.so_tien_kb)}</td>`:''}
  ${ed?`<td><button class="b g" onclick="E.dong.splice(${i},1);drawLines(true)">✕</button></td>`:''}</tr>`).join('')+
@@ -107,33 +109,71 @@ async function vAdmin(){run(async()=>{const a=await call('ad_get');const gd=a.us
  <div><label>Xã (cho tài khoản xã)</label><select id="ux">${a.xa.map(x=>`<option value="${esc(x.ma_xa)}">${esc(x.ten_xa)}</option>`).join('')}</select></div>
  <div><label>Mật khẩu (để trống = giữ nguyên)</label><input id="up" type="password"></div><div><label>Trạng thái</label><select id="ua"><option value="1">Hoạt động</option><option value="0">Khoá</option></select></div>
  <button class="b" onclick="saveUser()">Lưu</button></div><div class="tw"><table><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Xã</th><th>Trạng thái</th><th></th></tr>${a.users.map((u,i)=>`<tr><td>${esc(u.username)}</td><td>${esc(u.hoten)}</td><td>${ROLE[u.role]}</td><td>${esc(u.ma_xa?xaName(u.ma_xa):'')}</td><td>${String(u.active)==='0'?'Khoá':'Hoạt động'}</td><td><button class="b g" onclick="editUser(${i})">Sửa</button></td></tr>`).join('')}</table></div></div>
- <div class="card"><h3>Danh mục xã</h3><div class="row"><div><label>Mã xã</label><input id="xm"></div><div><label>Tên xã</label><input id="xt"></div><button class="b" onclick="saveXa()">Thêm / sửa</button></div>
- <div class="tw"><table><tr><th>Mã</th><th>Tên</th></tr>${a.xa.map(x=>`<tr><td>${esc(x.ma_xa)}</td><td>${esc(x.ten_xa)}</td></tr>`).join('')}</table></div></div>
- <div class="card"><h3>Phân công chuyên quản (giao dịch viên → các xã)</h3><div class="row"><div><label>Giao dịch viên</label><select id="pg" onchange="drawPC()">${gd.map(u=>`<option value="${esc(u.username)}">${esc(u.hoten||u.username)} (${esc(u.username)})</option>`).join('')}</select></div><button class="b" onclick="savePC()">Lưu phân công</button></div><div id="pcx" class="row"></div></div>`;drawPC()})}
+ <div class="card"><h3>Danh mục xã</h3><div class="row"><div><label>Mã xã</label><input id="xm" size="9"></div><div><label>Tên xã</label><input id="xt"></div><div><label>Tên TCNS (in trên phiếu)</label><input id="xn" size="22"></div><div><label>Mã QHNS (Mã TCNS)</label><input id="xq" size="9"></div><div><label>Cấp NS</label><input id="xc" size="3" value="4"></div><div><label>ĐBHC</label><input id="xd" size="7"></div><button class="b" onclick="saveXa()">Thêm / sửa</button>
+ <div><label>Nhập từ Excel (file ThongTin.xlsx)</label><input type="file" id="fimp" accept=".xlsx,.xls" onchange="impFile(this)"></div></div>
+ <div class="mu">Mã QHNS dùng cho đoạn mã 9213, ĐBHC dùng cho dòng 9527 khi xuất WebADI. Xã chưa có Mã QHNS sẽ không xuất WebADI được.</div>
+ <div class="tw"><table><tr><th>Mã xã</th><th>Tên</th><th>Tên TCNS</th><th>Mã QHNS</th><th>Cấp NS</th><th>ĐBHC</th><th></th></tr>${a.xa.map((x,i)=>`<tr><td>${esc(x.ma_xa)}</td><td>${esc(x.ten_xa)}</td><td>${esc(x.ten_tcns)}</td><td>${x.ma_qhns?esc(x.ma_qhns):'<span class="tag TraLai">chưa có</span>'}</td><td>${esc(x.cap_ns)}</td><td>${esc(x.dbhc)}</td><td><button class="b g" onclick="editXa(${i})">Sửa</button></td></tr>`).join('')}</table></div></div>
+ <div class="card"><h3>Danh mục nhiệm vụ chi (Khoản – Loại)</h3><div class="row"><div><label>Khoản (ngành KT)</label><input id="nk" size="5"></div><div><label>Loại</label><input id="nl" size="5"></div><div style="flex:1"><label>Tên chỉ tiêu (nhiệm vụ chi)</label><input id="nt" style="width:100%"></div><button class="b" onclick="saveNvc()">Thêm / sửa</button>
+ <div><label>Nhập từ Excel (file ThongTin.xlsx)</label><input type="file" id="fimp2" accept=".xlsx,.xls" onchange="impFile(this)"></div><div><label>Tìm</label><input id="ns" size="12" oninput="drawNvc()"></div></div>
+ <div class="mu">Dùng để lấy mã Loại tương ứng với Khoản khi xuất WebADI (ví dụ Khoản 072 → Loại 070). Một file ThongTin.xlsx nhập được cả danh mục xã, khoản – loại và mã Kho bạc.</div><div class="tw" id="nvct" style="max-height:340px"></div></div>
+ <div class="card"><h3>Thông số Kho bạc (WebADI)</h3><div class="row"><div><label>Mã KBNN</label><input id="ck" size="8" value="${esc(CFG.ma_kb)}"></div><div><label>Số hiệu lô</label><input id="cl" size="10" value="${esc(CFG.so_lo)}"></div><button class="b" onclick="saveCfg()">Lưu</button></div></div>
+ <div class="card"><h3>Phân công chuyên quản (giao dịch viên → các xã)</h3><div class="row"><div><label>Giao dịch viên</label><select id="pg" onchange="drawPC()">${gd.map(u=>`<option value="${esc(u.username)}">${esc(u.hoten||u.username)} (${esc(u.username)})</option>`).join('')}</select></div><button class="b" onclick="savePC()">Lưu phân công</button></div><div id="pcx" class="row"></div></div>`;drawPC();drawNvc()})}
 function drawPC(){const g=$('#pg').value,cur=AD.pc.filter(r=>r.gdv==g).map(r=>String(r.ma_xa));$('#pcx').innerHTML=AD.xa.map(x=>`<label style="display:flex;gap:4px;align-items:center;font-size:14px;color:inherit"><input type="checkbox" value="${esc(x.ma_xa)}" ${cur.includes(String(x.ma_xa))?'checked':''}>${esc(x.ten_xa)}</label>`).join('')}
 function editUser(i){const u=AD.users[i];$('#uu').value=u.username;$('#uh').value=u.hoten;$('#ur').value=u.role;if(u.ma_xa)$('#ux').value=u.ma_xa;$('#ua').value=String(u.active)==='0'?'0':'1';$('#up').value=''}
 function saveUser(){run(async()=>{await call('user_save',{username:$('#uu').value,hoten:$('#uh').value,role:$('#ur').value,ma_xa:$('#ux').value,password:$('#up').value,active:$('#ua').value});vAdmin()})}
-function saveXa(){run(async()=>{await call('xa_save',{ma_xa:$('#xm').value,ten_xa:$('#xt').value});XA=(await call('init')).xa;vAdmin()})}
+function saveXa(){run(async()=>{await call('xa_save',{ma_xa:$('#xm').value,ten_xa:$('#xt').value,ma_qhns:$('#xq').value,cap_ns:$('#xc').value,dbhc:$('#xd').value,ten_tcns:$('#xn').value});await refreshInit();vAdmin()})}
+function editXa(i){const x=AD.xa[i];$('#xm').value=x.ma_xa;$('#xt').value=x.ten_xa;$('#xq').value=x.ma_qhns||'';$('#xn').value=x.ten_tcns||'';$('#xc').value=x.cap_ns||'4';$('#xd').value=x.dbhc||''}
+function drawNvc(){const q=($('#ns')||{}).value||'',s=q.toLowerCase();const l=AD.nvc.filter(n=>!s||String(n.khoan).includes(s)||String(n.loai).includes(s)||String(n.ten_chi_tieu).toLowerCase().includes(s));
+ $('#nvct').innerHTML='<table><tr><th>Khoản</th><th>Loại</th><th>Tên chỉ tiêu</th><th></th></tr>'+l.map(n=>`<tr><td>${esc(n.khoan)}</td><td>${esc(n.loai)}</td><td>${esc(n.ten_chi_tieu)}</td><td style="white-space:nowrap"><button class="b g" onclick="editNvc('${esc(n.khoan)}')">Sửa</button> <button class="b g" onclick="delNvc('${esc(n.khoan)}')">Xoá</button></td></tr>`).join('')+'</table>'+(l.length?'':'<p class="mu">Chưa có dữ liệu</p>')}
+function editNvc(k){const n=AD.nvc.find(x=>x.khoan==k);$('#nk').value=n.khoan;$('#nl').value=n.loai;$('#nt').value=n.ten_chi_tieu}
+function saveNvc(){run(async()=>{await call('nvc_save',{khoan:$('#nk').value,loai:$('#nl').value,ten_chi_tieu:$('#nt').value});await refreshInit();vAdmin()})}
+function delNvc(k){if(confirm('Xoá khoản '+k+' khỏi danh mục?'))run(async()=>{await call('nvc_delete',{khoan:k});await refreshInit();vAdmin()})}
+function saveCfg(){run(async()=>{CFG=await call('cfg_save',{ma_kb:$('#ck').value,so_lo:$('#cl').value});alert('Đã lưu thông số Kho bạc')})}
+/* Nhập danh mục từ Excel: tự nhận khối "Mã TCNS | Tên đơn vị TCNS | Cấp NS | ĐBHC", khối "Khoản | Loại | Tên chỉ tiêu" và ô "Kho bạc | 2475" */
+const nz=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase().replace(/\s+/g,' ').trim();
+function parseThongTin(sheets){const xa=[],nvc=[];let kb='';
+ sheets.forEach(rows=>{let hx=-1,hn=-1,cx={},cn={};
+  rows.forEach((r,ri)=>{r.forEach((v,ci)=>{const t=nz(v);
+   if(t==='ma tcns'&&hx<0){hx=ri;cx.q=ci}
+   if(hx===ri){if(t==='ten don vi tcns')cx.t=ci;if(t==='cap ns')cx.c=ci;if(t==='dbhc')cx.d=ci}
+   if(t==='khoan'&&hn<0){hn=ri;cn.k=ci}
+   if(hn===ri){if(t==='loai')cn.l=ci;if(t==='ten chi tieu')cn.t=ci}
+   if(t==='kho bac'&&/^\d{4}$/.test(String(r[ci+1]||'').trim()))kb=String(r[ci+1]).trim()})});
+  rows.forEach((r,ri)=>{
+   if(hx>=0&&ri>hx&&String(r[cx.q]||'').trim()&&/^\d+$/.test(String(r[cx.q]).trim()))xa.push({ma_qhns:String(r[cx.q]).trim(),ten_xa:String(r[cx.t]||'').trim(),cap_ns:String(r[cx.c]||'4').trim(),dbhc:String(r[cx.d]||'').trim()});
+   if(hn>=0&&ri>hn&&/^\d{1,3}$/.test(String(r[cn.k]||'').trim())&&/^\d{1,3}$/.test(String(r[cn.l]||'').trim()))nvc.push({khoan:String(r[cn.k]).trim().padStart(3,'0'),loai:String(r[cn.l]).trim().padStart(3,'0'),ten_chi_tieu:String(r[cn.t]||'').trim()})})});
+ return{xa,nvc,kb}}
+function impFile(inp){const f=inp.files[0];if(!f)return;run(async()=>{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+ const sh=wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''})),r=parseThongTin(sh);let msg=[];
+ if(!r.xa.length&&!r.nvc.length&&!r.kb)throw new Error('Không nhận ra dữ liệu. File cần có cột "Mã TCNS", "Tên đơn vị TCNS", "Cấp NS", "ĐBHC" và/hoặc "Khoản", "Loại", "Tên chỉ tiêu".');
+ if(r.xa.length){const a=await call('xa_import',{rows:r.xa});msg.push(`Xã: thêm ${a.add}, cập nhật ${a.upd}`)}
+ if(r.nvc.length){const a=await call('nvc_import',{rows:r.nvc});msg.push(`Khoản – Loại: thêm ${a.add}, cập nhật ${a.upd}`)}
+ if(r.kb){await call('cfg_save',{ma_kb:r.kb});msg.push('Mã KBNN: '+r.kb)}
+ inp.value='';await refreshInit();alert('Đã nhập: '+msg.join('; '));vAdmin()})}
 function savePC(){run(async()=>{await call('pc_save',{gdv:$('#pg').value,xas:[...document.querySelectorAll('#pcx input:checked')].map(i=>i.value)});alert('Đã lưu phân công');vAdmin()})}
 
 /* ===== XUẤT WEBADI (nhập dự toán vào TABMIS) ===== */
-const WA_DEF={kb:'2475',lo:'50075',ndkt:false},WA_GROUPS_PER_FILE=35; // mẫu có 140 dòng = 35 dòng dự toán x 4 bút toán
+const WA_GROUPS_PER_FILE=35; // mẫu có 140 dòng = 35 dòng dự toán x 4 bút toán
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function waGet(){try{return Object.assign({},WA_DEF,JSON.parse(localStorage.getItem('wa_cfg')||'{}'))}catch(e){return Object.assign({},WA_DEF)}}
-function waCfg(){const c=waGet(),el=$('#wacfg');el.classList.toggle('hide');$('#wk').value=c.kb;$('#wl').value=c.lo;$('#wn').checked=!!c.ndkt;$('#wd').value=today()}
-function waRead(){const c={kb:($('#wk')||{}).value,lo:($('#wl')||{}).value,ndkt:($('#wn')||{}).checked,ngay:($('#wd')||{}).value};const g=waGet();return{kb:(c.kb||g.kb).trim(),lo:(c.lo||g.lo).trim(),ndkt:c.kb===undefined?g.ndkt:!!c.ndkt,ngay:c.ngay||today()}}
-function waSave(){const c=waRead();try{localStorage.setItem('wa_cfg',JSON.stringify({kb:c.kb,lo:c.lo,ndkt:c.ndkt}))}catch(e){}alert('Đã lưu tham số')}
+function waCfg(){const el=$('#wacfg');el.classList.toggle('hide');$('#wk').value=CFG.ma_kb||'';$('#wl').value=CFG.so_lo||'';$('#wd').value=today();$('#wn').checked=false}
+function waRead(){return{kb:(($('#wk')||{}).value||CFG.ma_kb||'').trim(),lo:(($('#wl')||{}).value||CFG.so_lo||'').trim(),ndkt:!!($('#wn')||{}).checked,ngay:(($('#wd')||{}).value)||today()}}
+function waSave(){run(async()=>{const c=waRead();CFG=await call('cfg_save',{ma_kb:c.kb,so_lo:c.lo});alert('Đã lưu mã KBNN và số hiệu lô')})}
 const pad=(s,n)=>String(s==null||s===''?'0':s).trim().padStart(n,'0');
-function waGroups(items,c){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,G=[];
- items.forEach((it,qi)=>{const lo=`${c.kb}.KB.KSC.${ymd}.${c.lo}.${qi+1}`,tail=[ky,lo,'..02..'];
+function waGroups(items,c,nvc){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,G=[],miss=new Set(),noq=new Set();
+ const lk={};nvc.forEach(r=>lk[pad(r.khoan,3)]=pad(r.loai,3));
+ items.forEach((it,qi)=>{const lo=`${c.kb}.KB.KSC.${ymd}.${c.lo}.${String(qi+1).padStart(2,'0')}`,tail=[ky,lo,'..02..'],xa=it.xa||{};
+  if(!String(xa.ma_qhns||'').trim())noq.add(xa.ten_xa||it.qd.ma_xa);
   it.dong.forEach(l=>{const raw=(l.so_tien_kb!==''&&l.so_tien_kb!=null)?l.so_tien_kb:l.so_tien_xa,a=Math.round(Number(raw)||0);if(a<=0)return;
-   const ng=pad(l.nganh_kt,3),loai=ng.slice(0,2)+'0',kb=c.kb;
+   const ng=pad(l.nganh_kt,3),loai=lk[ng];if(!loai){miss.add(ng);return}
+   const kb=c.kb,cap=String(xa.cap_ns||'4'),qh=String(xa.ma_qhns||'').trim();
    G.push([
     ['01','9111','0000','0','0000000','00000','000','000','00000',kb,'00','000','',a],
-    ['01','9213','9999','4','1','99999','999',loai,'99999',kb,'29','000',a,''],
-    ['01','9213','9999','4','1','99999','999',loai,'99999',kb,'29','000','',a],
-    ['01','9527',c.ndkt?pad(l.ndkt,4):'0000','4',String(l.ma_dvqhns).trim(),pad(l.ma_dp,5),pad(l.chuong,3),ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',a,'']
+    ['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000',a,''],
+    ['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000','',a],
+    ['01','9527',c.ndkt?pad(l.ndkt,4):'0000',cap,String(l.ma_dvqhns).trim(),pad(xa.dbhc,5),pad(l.chuong,3),ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',a,'']
    ].map(r=>['O'].concat(r,tail)))})});
+ if(noq.size)throw new Error('Chưa có Mã QHNS của: '+[...noq].join(', ')+'. Vào Quản trị → Danh mục xã để bổ sung.');
+ if(miss.size)throw new Error('Chưa có mã Khoản '+[...miss].join(', ')+' trong danh mục nhiệm vụ chi. Vào Quản trị → Danh mục nhiệm vụ chi để bổ sung.');
  return G}
 const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function setCell(x,ref,v){return x.replace(new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)'),(m,s)=>{s=s||'';
@@ -145,10 +185,53 @@ async function waBuild(tpl,groups){const z=await JSZip.loadAsync(tpl);let x=awai
  x=x.replace(/(<row r="(\d+)"[^>]*>)([\s\S]*?)<\/row>/g,(m,open,r,body)=>{r=+r;if(r<15||r>154)return m;const v=rows[r-15]||[];cols.forEach((k,i)=>body=setCell(body,k+r,v[i]===undefined?'':v[i]));return open+body+'</row>'});
  z.file('xl/worksheets/sheet2.xml',x);return z.generateAsync({type:'blob',mimeType:'application/vnd.ms-excel.sheet.macroEnabled.12',compression:'DEFLATE'})}
 function waExport(ids){run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
- const c=waRead(),items=await call('webadi_data',{ids}),G=waGroups(items,c);if(!G.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
+ const c=waRead(),res0=await call('webadi_data',{ids}),G=waGroups(res0.items,c,res0.nvc||[]);if(!G.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
  let res;try{res=await fetch('WebADI_mau.xlsm');if(!res.ok)throw 0}catch(e){throw new Error('Không tìm thấy file mẫu WebADI_mau.xlsm trên GitHub (cùng thư mục với index.html)')}
  const tpl=await res.arrayBuffer(),n=Math.ceil(G.length/WA_GROUPS_PER_FILE),ymd=c.ngay.replace(/-/g,'');
  for(let i=0;i<n;i++){const blob=await waBuild(tpl,G.slice(i*WA_GROUPS_PER_FILE,(i+1)*WA_GROUPS_PER_FILE)),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=`WebADI_${ymd}_${i+1}.xlsm`;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
  alert(`Đã xuất ${n} file WebADI (${G.length} dòng dự toán, ${G.length*4} bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
+/* ===== XUẤT PHIẾU NHẬP DỰ TOÁN (mẫu C6-01/NS) ===== */
+const dmy=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(s||'…')};
+const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+function phieuRows(it,lk){const xa=it.xa||{},cap=String(xa.cap_ns||'4'),qh=String(xa.ma_qhns||'').trim(),out=[],miss=new Set();
+ it.dong.forEach(l=>{const a=Math.round(Number(l.so_tien_xa)||0);if(a<=0)return;const ng=pad(l.nganh_kt,3),loai=lk[ng];if(!loai){miss.add(ng);return}
+  out.push(['02','9213',cap,qh,'999',loai,'99999','29',null,a]);
+  out.push(['02','9527',cap,String(l.ma_dvqhns).trim(),pad(l.chuong,3),ng,pad(l.ctmt,5),pad(l.nguon,2),a,null])});
+ return{out,miss}}
+async function phieuBuild(tpl,it,rows){const z=await JSZip.loadAsync(tpl);let x=await z.file('xl/worksheets/sheet1.xml').async('string');
+ const n=rows.length,delta=n-2,all=x.match(/<sheetData>([\s\S]*?)<\/sheetData>/)[1].match(/<row r="\d+"[\s\S]*?<\/row>/g),rn=s=>+s.match(/<row r="(\d+)"/)[1];
+ const head=all.filter(r=>rn(r)<=10).join(''),p11=all.find(r=>rn(r)===11),p12=all.find(r=>rn(r)===12);let foot=all.filter(r=>rn(r)>=13).join('');
+ const mk=(r,p,v,stt)=>{const open=p.match(/<row [^>]*>/)[0].replace(/ r="\d+"/,' r="'+r+'"');
+  const cells=[...p.matchAll(/<c r="([A-K])\d+"( s="\d+")?[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g)].map(m=>{const col=m[1],s=m[2]||'';
+   const val=col==='A'?stt:col==='J'?v[8]:col==='K'?v[9]:v['BCDEFGHI'.indexOf(col)];
+   if(val===null||val===undefined||val==='')return `<c r="${col}${r}"${s}/>`;
+   return typeof val==='number'?`<c r="${col}${r}"${s}><v>${val}</v></c>`:`<c r="${col}${r}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(val)}</t></is></c>`}).join('');
+  return open+cells+'</row>'};
+ const body=rows.map((v,i)=>mk(11+i,i%2?p12:p11,v,i+1)).join('');
+ foot=foot.replace(/ r="([A-K]?)(\d+)"/g,(m,c,r)=>` r="${c}${+r+delta}"`);
+ const tot=rows.reduce((s,v)=>s+(v[8]||0),0),last=10+n;
+ foot=foot.replace(/(<c r="J\d+"[^>]*>)<f>[^<]*<\/f><v>[^<]*<\/v>/,`$1<f>SUM(J11:J${last})</f><v>${tot}</v>`).replace(/(<c r="K\d+"[^>]*>)<f>[^<]*<\/f><v>[^<]*<\/v>/,`$1<f>SUM(K11:K${last})</f><v>${tot}</v>`);
+ x=x.replace(/<sheetData>[\s\S]*?<\/sheetData>/,()=>'<sheetData>'+head+body+foot+'</sheetData>').replace(/<dimension ref="A1:K(\d+)"\/>/,(m,r)=>`<dimension ref="A1:K${+r+delta}"/>`);
+ const q=it.qd,xa=it.xa||{},ten=xa.ten_tcns||xa.ten_xa||'',yr=(String(q.ngay_qd||'').slice(0,4))||String(new Date().getFullYear()),d=new Date();
+ x=setCell(x,'E6',`${q.so_qd} ngày ${dmy(q.ngay_qd)} của ${ten}`);x=setCell(x,'F7',ten);x=setCell(x,'K4','Năm NS: '+yr);x=setCell(x,'A8','Thời hạn cấp phát đến: 31/12/'+yr);
+ x=setCell(x,'J'+(12+n),`Ngày ${d.getDate()} tháng ${d.getMonth()+1} năm ${d.getFullYear()}`);
+ z.file('xl/worksheets/sheet1.xml',x);z.remove('xl/calcChain.xml');
+ let ct=await z.file('[Content_Types].xml').async('string');z.file('[Content_Types].xml',ct.replace(/<Override[^>]*calcChain[^>]*\/>/,''));
+ let rl=await z.file('xl/_rels/workbook.xml.rels').async('string');z.file('xl/_rels/workbook.xml.rels',rl.replace(/<Relationship [^>]*calcChain[^>]*\/>/,''));
+ let wb=await z.file('xl/workbook.xml').async('string');z.file('xl/workbook.xml',wb.replace(/<calcPr[^>]*\/>/,'<calcPr calcId="162913" fullCalcOnLoad="1"/>'));
+ return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
+function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function phieuExport(ids){run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
+ const res0=await call('phieu_data',{ids}),lk={};(res0.nvc||[]).forEach(r=>lk[pad(r.khoan,3)]=pad(r.loai,3));
+ const noq=[],miss=new Set(),made=[];
+ res0.items.forEach(it=>{if(!String(it.xa.ma_qhns||'').trim())noq.push(it.xa.ten_xa);const r=phieuRows(it,lk);r.miss.forEach(k=>miss.add(k));made.push(r.out)});
+ if(noq.length)throw new Error('Chưa có Mã QHNS của: '+[...new Set(noq)].join(', ')+(U.role==='admin'?'. Vào Quản trị → Danh mục xã để bổ sung.':'. Liên hệ Kho bạc để bổ sung.'));
+ if(miss.size)throw new Error('Chưa có mã Khoản '+[...miss].join(', ')+' trong danh mục nhiệm vụ chi'+(U.role==='admin'?' (Quản trị → Danh mục nhiệm vụ chi).':'. Liên hệ Kho bạc để bổ sung.'));
+ if(made.every(m=>!m.length))throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
+ let res;try{res=await fetch('PhieuNhapDT_mau.xlsx');if(!res.ok)throw 0}catch(e){throw new Error('Không tìm thấy file mẫu PhieuNhapDT_mau.xlsx trên GitHub (cùng thư mục với index.html)')}
+ const tpl=await res.arrayBuffer(),files=[];
+ for(let i=0;i<res0.items.length;i++){if(!made[i].length)continue;const it=res0.items[i];files.push({name:`PhieuNhapDT_${slug(it.xa.ten_xa)}_${slug(it.qd.so_qd)}.xlsx`,blob:await phieuBuild(tpl,it,made[i])})}
+ if(files.length===1){dlBlob(files[0].blob,files[0].name);alert('Đã xuất 1 phiếu nhập dự toán.')}
+ else{const z=new JSZip();files.forEach(f=>z.file(f.name,f.blob));dlBlob(await z.generateAsync({type:'blob'}),'PhieuNhapDT_'+today().replace(/-/g,'')+'.zip');alert(`Đã xuất ${files.length} phiếu nhập dự toán (nén trong 1 file .zip).`)}})}
 </script></body></html>
