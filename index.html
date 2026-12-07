@@ -21,13 +21,14 @@ th{background:#eef2f7;position:sticky;top:0}td.n,th.n{text-align:right;white-spa
 <div id="login" class="card"><h2>Đăng nhập</h2><label>Tài khoản</label><input id="lu" autocomplete="username"><label>Mật khẩu</label><input id="lp" type="password" autocomplete="current-password"><button class="b" style="width:100%" onclick="doLogin()">Đăng nhập</button><p class="au">Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></p></div>
 <div id="app" class="hide"><header><h1>Dự toán Xã – Kho bạc</h1><nav id="nav"></nav><span id="who"></span><button class="b g" onclick="location.reload()">Thoát</button></header><main id="main"></main><footer class="au">Phần mềm Dự toán Xã – Kho bạc · Tác giả: <b>Nguyễn Quỳnh Lưu – KBNN KV VIII – PGD 25</b></footer></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 let T=null,U=null,XA=[],E=null,V='qd';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('vi-VN'),ST={Nhap:'Đang soạn',DaGui:'Chờ KB nhập',DaNhapTabmis:'Đã nhập TABMIS',TraLai:'KB trả lại'};
 const ROLE={admin:'Quản trị',gdv:'Giao dịch viên',xa:'Đơn vị xã'};
 const COLS=[['ma_dvqhns','Mã ĐVQHNS'],['ten_dv','Tên đơn vị'],['chuong','Chương'],['nganh_kt','Ngành KT'],['ndkt','NDKT'],['nguon','Nguồn'],['ctmt','CTMT'],['ma_dp','Địa bàn']];
-const API_URL='https://script.google.com/macros/s/AKfycbxjga_ENFuIytbyOZE2gI9xoBKzMmOsvzWECfFqnK1uc90Ww4j_Twy4EXQLYAuM19f56w/exec'; // URL dạng https://script.google.com/macros/s/.../exec
+const API_URL='https://script.google.com/macros/s/AKfycbxUfX3GMq202NnBtXilNsL_IrMoxudTfIvlc8aoHu_lwfOCJFNCfdH0OkOB0m05_jmmsQ/exec'; // URL dạng https://script.google.com/macros/s/.../exec
 async function call(a,p){
  const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({action:a,token:T,payload:p||{}})}); // không đặt header để tránh preflight CORS
  const r=await res.json();if(!r.ok)throw new Error(r.error);return r.data}
@@ -44,10 +45,13 @@ function go(v){V=v;const tabs=[['qd','Quyết định'],['cmp','So sánh XÃ –
 /* ===== DANH SÁCH QĐ ===== */
 function vList(){$('#main').innerHTML=`<div class="card"><div class="row">
  ${U.role!=='xa'?`<div><label>Xã</label><select id="fx">${xaOpt()}</select></div>`:''}<div><label>Trạng thái</label><select id="fs">${stOpt}</select></div>
- <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button>':''}</div><div class="tw" id="lst"></div></div>`;loadList()}
+ <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button>':'<button class="b s" onclick="waExport()">⬇ Xuất WebADI (QĐ đã tích)</button><button class="b g" onclick="waCfg()">Tham số WebADI</button>'}</div>
+ ${U.role!=='xa'?`<div id="wacfg" class="card hide" style="background:#f7f9fc"><div class="row"><div><label>Mã KBNN (đoạn mã KB)</label><input id="wk" size="6"></div><div><label>Số hiệu lô</label><input id="wl" size="8"></div><div><label>Ngày lô</label><input id="wd" type="date"></div>
+ <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="wn">Đưa NDKT của xã vào dòng 9527 (mặc định để 0000)</label><button class="b" onclick="waSave()">Lưu tham số</button></div><div class="mu">Tích chọn các QĐ ở cột đầu bảng rồi bấm "Xuất WebADI". Chỉ QĐ xã đã gửi mới xuất được.</div></div>`:''}
+ <div class="tw" id="lst"></div></div>`;loadList()}
 function loadList(){run(async()=>{const r=await call('qd_list',{ma_xa:($('#fx')||{}).value,trang_thai:$('#fs').value});
- if(!$('#lst'))return;$('#lst').innerHTML=`<table><tr><th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
- r.map(q=>`<tr><td>${esc(q.ten_xa)}</td><td>${esc(q.so_qd)}</td><td>${esc(q.ngay_qd)}</td><td>${esc(q.noi_dung)}</td><td class="n">${fmt(q.tong_xa)}</td><td class="n">${q.trang_thai==='DaNhapTabmis'?fmt(q.tong_kb):''}</td>
+ if(!$('#lst'))return;$('#lst').innerHTML=`<table><tr>${U.role!=='xa'?'<th><input type="checkbox" onchange="document.querySelectorAll(\'.ck\').forEach(c=>c.checked=this.checked)"></th>':''}<th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
+ r.map(q=>`<tr>${U.role!=='xa'?`<td>${['DaGui','DaNhapTabmis'].includes(q.trang_thai)?`<input type="checkbox" class="ck" value="${q.id}">`:''}</td>`:''}<td>${esc(q.ten_xa)}</td><td>${esc(q.so_qd)}</td><td>${esc(q.ngay_qd)}</td><td>${esc(q.noi_dung)}</td><td class="n">${fmt(q.tong_xa)}</td><td class="n">${q.trang_thai==='DaNhapTabmis'?fmt(q.tong_kb):''}</td>
  <td><span class="tag ${q.trang_thai}">${ST[q.trang_thai]}</span>${q.ghi_chu_kb&&q.trang_thai==='TraLai'?`<div class="mu">${esc(q.ghi_chu_kb)}</div>`:''}</td><td><button class="b g" onclick="openQD('${q.id}')">Mở</button></td></tr>`).join('')+'</table>'})}
 function newQD(){E={qd:{so_qd:'',ngay_qd:'',noi_dung:'',trang_thai:'Nhap'},dong:[blank()]};go('edit')}
 function blank(){return{ma_dvqhns:'',ten_dv:'',chuong:'',nganh_kt:'',ndkt:'',nguon:'',ctmt:'',ma_dp:'',so_tien_xa:0}}
@@ -61,7 +65,7 @@ function vEdit(){const q=E.qd,xaMode=U.role==='xa',ed=xaMode&&['Nhap','TraLai'].
  ${ed?`<details class="row"><summary>Dán từ Excel (9 cột: ${COLS.map(c=>c[1]).join(' | ')} | Số tiền)</summary><textarea id="paste" rows="4" style="width:100%"></textarea><button class="b g" onclick="pasteRows()">Thêm các dòng đã dán</button></details>`:''}
  <div class="tw"><table id="dt"></table></div><div class="row" style="margin-top:10px" id="act"></div></div>`;drawLines(ed,kb);
  $('#act').innerHTML=ed?`<button class="b g" onclick="addLine()">+ Thêm dòng</button><button class="b" onclick="saveQD(false)">Lưu nháp</button><button class="b s" onclick="saveQD(true)">Lưu & gửi KB</button>${q.id?'<button class="b r" onclick="delQD()">Xoá QĐ</button>':''}`:
- kb?`<button class="b g" onclick="kbCopy()">Lấy số xã làm số KB</button><button class="b" onclick="kbDo('luu_kb')">Lưu số KB</button>${q.trang_thai==='DaGui'?`<button class="b s" onclick="kbDo('nhap')">✔ Đã nhập TABMIS</button><button class="b r" onclick="kbTra()">Trả lại xã</button>`:'<button class="b g" onclick="kbDo(\'mo\')">Mở lại</button>'}`:''}
+ kb?`<button class="b g" onclick="waExport([E.qd.id])">⬇ Xuất WebADI</button><button class="b g" onclick="kbCopy()">Lấy số xã làm số KB</button><button class="b" onclick="kbDo('luu_kb')">Lưu số KB</button>${q.trang_thai==='DaGui'?`<button class="b s" onclick="kbDo('nhap')">✔ Đã nhập TABMIS</button><button class="b r" onclick="kbTra()">Trả lại xã</button>`:'<button class="b g" onclick="kbDo(\'mo\')">Mở lại</button>'}`:''}
 function drawLines(ed,kb){const showKb=!ed&&U.role!=='xa';
  $('#dt').innerHTML=`<tr><th>#</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th class="n">Số xã nhập</th>${showKb?'<th class="n">Số KB nhập</th><th class="n">Chênh lệch</th>':''}${ed?'<th></th>':''}</tr>`+
  E.dong.map((d,i)=>`<tr><td>${i+1}</td>${COLS.map(c=>`<td>${ed?`<input value="${esc(d[c[0]])}" oninput="E.dong[${i}].${c[0]}=this.value">`:esc(d[c[0]])}</td>`).join('')}
@@ -111,4 +115,40 @@ function editUser(i){const u=AD.users[i];$('#uu').value=u.username;$('#uh').valu
 function saveUser(){run(async()=>{await call('user_save',{username:$('#uu').value,hoten:$('#uh').value,role:$('#ur').value,ma_xa:$('#ux').value,password:$('#up').value,active:$('#ua').value});vAdmin()})}
 function saveXa(){run(async()=>{await call('xa_save',{ma_xa:$('#xm').value,ten_xa:$('#xt').value});XA=(await call('init')).xa;vAdmin()})}
 function savePC(){run(async()=>{await call('pc_save',{gdv:$('#pg').value,xas:[...document.querySelectorAll('#pcx input:checked')].map(i=>i.value)});alert('Đã lưu phân công');vAdmin()})}
+
+/* ===== XUẤT WEBADI (nhập dự toán vào TABMIS) ===== */
+const WA_DEF={kb:'2475',lo:'50075',ndkt:false},WA_GROUPS_PER_FILE=35; // mẫu có 140 dòng = 35 dòng dự toán x 4 bút toán
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function waGet(){try{return Object.assign({},WA_DEF,JSON.parse(localStorage.getItem('wa_cfg')||'{}'))}catch(e){return Object.assign({},WA_DEF)}}
+function waCfg(){const c=waGet(),el=$('#wacfg');el.classList.toggle('hide');$('#wk').value=c.kb;$('#wl').value=c.lo;$('#wn').checked=!!c.ndkt;$('#wd').value=today()}
+function waRead(){const c={kb:($('#wk')||{}).value,lo:($('#wl')||{}).value,ndkt:($('#wn')||{}).checked,ngay:($('#wd')||{}).value};const g=waGet();return{kb:(c.kb||g.kb).trim(),lo:(c.lo||g.lo).trim(),ndkt:c.kb===undefined?g.ndkt:!!c.ndkt,ngay:c.ngay||today()}}
+function waSave(){const c=waRead();try{localStorage.setItem('wa_cfg',JSON.stringify({kb:c.kb,lo:c.lo,ndkt:c.ndkt}))}catch(e){}alert('Đã lưu tham số')}
+const pad=(s,n)=>String(s==null||s===''?'0':s).trim().padStart(n,'0');
+function waGroups(items,c){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,G=[];
+ items.forEach((it,qi)=>{const lo=`${c.kb}.KB.KSC.${ymd}.${c.lo}.${qi+1}`,tail=[ky,lo,'..02..'];
+  it.dong.forEach(l=>{const raw=(l.so_tien_kb!==''&&l.so_tien_kb!=null)?l.so_tien_kb:l.so_tien_xa,a=Math.round(Number(raw)||0);if(a<=0)return;
+   const ng=pad(l.nganh_kt,3),loai=ng.slice(0,2)+'0',kb=c.kb;
+   G.push([
+    ['01','9111','0000','0','0000000','00000','000','000','00000',kb,'00','000','',a],
+    ['01','9213','9999','4','1','99999','999',loai,'99999',kb,'29','000',a,''],
+    ['01','9213','9999','4','1','99999','999',loai,'99999',kb,'29','000','',a],
+    ['01','9527',c.ndkt?pad(l.ndkt,4):'0000','4',String(l.ma_dvqhns).trim(),pad(l.ma_dp,5),pad(l.chuong,3),ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',a,'']
+   ].map(r=>['O'].concat(r,tail)))})});
+ return G}
+const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function setCell(x,ref,v){return x.replace(new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)'),(m,s)=>{s=s||'';
+ if(v===''||v==null)return `<c r="${ref}"${s} t="inlineStr" />`;
+ if(typeof v==='number')return `<c r="${ref}"${s} t="n"><v>${v}</v></c>`;
+ return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`})}
+async function waBuild(tpl,groups){const z=await JSZip.loadAsync(tpl);let x=await z.file('xl/worksheets/sheet2.xml').async('string');
+ const cols='BCDEFGHIJKLMNOPQRS'.split(''),rows=[].concat(...groups);
+ x=x.replace(/(<row r="(\d+)"[^>]*>)([\s\S]*?)<\/row>/g,(m,open,r,body)=>{r=+r;if(r<15||r>154)return m;const v=rows[r-15]||[];cols.forEach((k,i)=>body=setCell(body,k+r,v[i]===undefined?'':v[i]));return open+body+'</row>'});
+ z.file('xl/worksheets/sheet2.xml',x);return z.generateAsync({type:'blob',mimeType:'application/vnd.ms-excel.sheet.macroEnabled.12',compression:'DEFLATE'})}
+function waExport(ids){run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
+ const c=waRead(),items=await call('webadi_data',{ids}),G=waGroups(items,c);if(!G.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
+ let res;try{res=await fetch('WebADI_mau.xlsm');if(!res.ok)throw 0}catch(e){throw new Error('Không tìm thấy file mẫu WebADI_mau.xlsm trên GitHub (cùng thư mục với index.html)')}
+ const tpl=await res.arrayBuffer(),n=Math.ceil(G.length/WA_GROUPS_PER_FILE),ymd=c.ngay.replace(/-/g,'');
+ for(let i=0;i<n;i++){const blob=await waBuild(tpl,G.slice(i*WA_GROUPS_PER_FILE,(i+1)*WA_GROUPS_PER_FILE)),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`WebADI_${ymd}_${i+1}.xlsm`;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
+ alert(`Đã xuất ${n} file WebADI (${G.length} dòng dự toán, ${G.length*4} bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
 </script></body></html>
