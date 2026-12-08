@@ -46,9 +46,10 @@ function go(v){V=v;const tabs=[['qd','Quyết định'],['cmp','So sánh XÃ –
 /* ===== DANH SÁCH QĐ ===== */
 function vList(){$('#main').innerHTML=`<div class="card"><div class="row">
  ${U.role!=='xa'?`<div><label>Xã</label><select id="fx">${xaOpt()}</select></div>`:''}<div><label>Trạng thái</label><select id="fs">${stOpt}</select></div>
- <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button><button class="b g" onclick="phieuExport()">⬇ Xuất phiếu nhập DT (QĐ đã tích)</button>':'<button class="b s" onclick="waExport()">⬇ Xuất WebADI (QĐ đã tích)</button><button class="b g" onclick="phieuExport()">⬇ Xuất phiếu nhập DT</button><button class="b g" onclick="waCfg()">Tham số WebADI</button>'}</div>
+ <button class="b" onclick="loadList()">Lọc</button>${U.role==='xa'?'<button class="b s" onclick="newQD()">+ Thêm quyết định</button><button class="b g" onclick="phieuExport()">⬇ Xuất phiếu nhập DT (QĐ đã tích)</button>':'<button class="b s" onclick="waExport(null,0)">⬇ WebADI cấp 0 (QĐ đã tích)</button><button class="b s" onclick="waExport(null,4)">⬇ WebADI cấp 4 (QĐ đã tích)</button><button class="b g" onclick="phieuExport()">⬇ Xuất phiếu nhập DT</button><button class="b g" onclick="waCfg()">Tham số WebADI</button>'}</div>
  ${U.role!=='xa'?`<div id="wacfg" class="card hide" style="background:#f7f9fc"><div class="row"><div><label>Mã KBNN (đoạn mã KB)</label><input id="wk" size="6"></div><div><label>Số hiệu lô</label><input id="wl" size="8"></div><div><label>Ngày lô</label><input id="wd" type="date"></div>
- <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="wn">Đưa NDKT của xã vào dòng 9527 (mặc định để 0000)</label><button class="b" onclick="waSave()">Lưu mã KB &amp; số lô</button></div><div class="mu">Tích chọn các QĐ ở cột đầu bảng rồi bấm "Xuất WebADI" hoặc "Xuất phiếu nhập DT". Chỉ QĐ xã đã gửi mới xuất được.</div></div>`:''}
+ <div><label>TK dự toán mặc định (cấp 4)</label><select id="wt"><option>9523</option><option selected>9527</option><option>9528</option></select></div>
+ <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="wr">Cấp 0: ghi Nợ 9111 / Có 9213 (mặc định theo mẫu: Có 9111 / Nợ 9213)</label><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="wn">Đưa NDKT của xã vào dòng 9527 (mặc định để 0000)</label><button class="b" onclick="waSave()">Lưu mã KB, số lô &amp; TK</button></div><div class="mu">Tích chọn các QĐ ở cột đầu bảng rồi bấm "WebADI cấp 0", "WebADI cấp 4" hoặc "Xuất phiếu nhập DT". Cấp 0: Có 9111 / Nợ 9213. Cấp 4: Nợ 95xx / Có 9213. Chỉ QĐ xã đã gửi mới xuất được.</div></div>`:''}
  <div class="tw" id="lst"></div></div>`;loadList()}
 function loadList(){run(async()=>{const r=await call('qd_list',{ma_xa:($('#fx')||{}).value,trang_thai:$('#fs').value});
  if(!$('#lst'))return;$('#lst').innerHTML=`<table><tr>${true?'<th><input type="checkbox" onchange="document.querySelectorAll(\'.ck\').forEach(c=>c.checked=this.checked)"></th>':''}<th>Xã</th><th>Số QĐ</th><th>Ngày</th><th>Nội dung</th><th class="n">Tổng số xã</th><th class="n">Tổng số KB</th><th>Trạng thái</th><th></th></tr>`+
@@ -66,15 +67,15 @@ function vEdit(){const q=E.qd,xaMode=U.role==='xa',ed=xaMode&&['Nhap','TraLai'].
  ${ed?`<details class="row"><summary>Dán từ Excel (9 cột: ${COLS.map(c=>c[1]).join(' | ')} | Số tiền)</summary><textarea id="paste" rows="4" style="width:100%"></textarea><button class="b g" onclick="pasteRows()">Thêm các dòng đã dán</button></details>`:''}
  <div class="tw"><table id="dt"></table></div><div class="row" style="margin-top:10px" id="act"></div></div>`;drawLines(ed,kb);
  $('#act').innerHTML=ed?`<button class="b g" onclick="addLine()">+ Thêm dòng</button><button class="b" onclick="saveQD(false)">Lưu nháp</button><button class="b s" onclick="saveQD(true)">Lưu & gửi KB</button>${q.id?'<button class="b r" onclick="delQD()">Xoá QĐ</button>':''}`:
- kb?`<button class="b g" onclick="waExport([E.qd.id])">⬇ Xuất WebADI</button><button class="b g" onclick="kbCopy()">Lấy số xã làm số KB</button><button class="b" onclick="kbDo('luu_kb')">Lưu số KB</button>${q.trang_thai==='DaGui'?`<button class="b s" onclick="kbDo('nhap')">✔ Đã nhập TABMIS</button><button class="b r" onclick="kbTra()">Trả lại xã</button>`:'<button class="b g" onclick="kbDo(\'mo\')">Mở lại</button>'}`:'';
+ kb?`<button class="b g" onclick="waExport([E.qd.id],0)">⬇ WebADI cấp 0</button><button class="b g" onclick="waExport([E.qd.id],4)">⬇ WebADI cấp 4</button><select onchange="kbTkAll(this.value);this.value=''"><option value="">Đặt TK dự toán cho mọi dòng…</option>${WA_TK.map(t=>`<option>${t}</option>`).join('')}</select><button class="b g" onclick="kbCopy()">Lấy số xã làm số KB</button><button class="b" onclick="kbDo('luu_kb')">Lưu số KB</button>${q.trang_thai==='DaGui'?`<button class="b s" onclick="kbDo('nhap')">✔ Đã nhập TABMIS</button><button class="b r" onclick="kbTra()">Trả lại xã</button>`:'<button class="b g" onclick="kbDo(\'mo\')">Mở lại</button>'}`:'';
  if(E.qd.id)$('#act').insertAdjacentHTML('beforeend','<button class="b g" onclick="phieuExport([E.qd.id])">⬇ Xuất phiếu nhập DT</button>')}
 function drawLines(ed,kb){const showKb=!ed&&U.role!=='xa';
- $('#dt').innerHTML=`<tr><th>#</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th class="n">Số xã nhập</th>${showKb?'<th class="n">Số KB nhập</th><th class="n">Chênh lệch</th>':''}${ed?'<th></th>':''}</tr>`+
+ $('#dt').innerHTML=`<tr><th>#</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th class="n">Số xã nhập</th>${showKb?'<th class="n">Số KB nhập</th><th class="n">Chênh lệch</th><th>TK dự toán</th>':''}${ed?'<th></th>':''}</tr>`+
  E.dong.map((d,i)=>`<tr><td>${i+1}</td>${COLS.map(c=>`<td>${ed?`<input ${c[0]==='nganh_kt'?'list="dlNganh" ':''}value="${esc(d[c[0]])}" oninput="E.dong[${i}].${c[0]}=this.value">`:esc(d[c[0]])}</td>`).join('')}
  <td class="n">${ed?`<input type="number" step="1" value="${d.so_tien_xa}" oninput="E.dong[${i}].so_tien_xa=this.value;tot()">`:fmt(d.so_tien_xa)}</td>
- ${showKb?`<td class="n">${kb?`<input type="number" step="1" value="${d.so_tien_kb}" oninput="E.dong[${i}].so_tien_kb=this.value;tot()">`:fmt(d.so_tien_kb)}</td><td class="n ${Number(d.so_tien_xa)!=Number(d.so_tien_kb)?'diff':''}">${fmt(d.so_tien_xa-d.so_tien_kb)}</td>`:''}
+ ${showKb?`<td class="n">${kb?`<input type="number" step="1" value="${d.so_tien_kb}" oninput="E.dong[${i}].so_tien_kb=this.value;tot()">`:fmt(d.so_tien_kb)}</td><td class="n ${Number(d.so_tien_xa)!=Number(d.so_tien_kb)?'diff':''}">${fmt(d.so_tien_xa-d.so_tien_kb)}</td><td>${kb?`<select onchange="E.dong[${i}].tk95=this.value">${tkOpt(d.tk95||CFG.tk95||'9527')}</select>`:esc(d.tk95||CFG.tk95||'9527')}</td>`:''}
  ${ed?`<td><button class="b g" onclick="E.dong.splice(${i},1);drawLines(true)">✕</button></td>`:''}</tr>`).join('')+
- `<tr><th colspan="${COLS.length+1}">Tổng cộng</th><th class="n" id="t1"></th>${showKb?'<th class="n" id="t2"></th><th class="n" id="t3"></th>':''}${ed?'<th></th>':''}</tr>`;tot()}
+ `<tr><th colspan="${COLS.length+1}">Tổng cộng</th><th class="n" id="t1"></th>${showKb?'<th class="n" id="t2"></th><th class="n" id="t3"></th><th></th>':''}${ed?'<th></th>':''}</tr>`;tot()}
 function tot(){const a=E.dong.reduce((s,d)=>s+(Number(d.so_tien_xa)||0),0),b=E.dong.reduce((s,d)=>s+(Number(d.so_tien_kb)||0),0);
  if($('#t1'))$('#t1').textContent=fmt(a);if($('#t2')){$('#t2').textContent=fmt(b);$('#t3').textContent=fmt(a-b)}}
 function addLine(){E.dong.push(blank());drawLines(true)}
@@ -83,7 +84,9 @@ function pasteRows(){const t=$('#paste').value.trim();if(!t)return;t.split(/\r?\
 function saveQD(send){run(async()=>{E.qd.so_qd=$('#eq').value;E.qd.ngay_qd=$('#ed').value;E.qd.noi_dung=$('#en').value;
  const r=await call('qd_save',{qd:E.qd,dong:E.dong});if(send){if(!confirm('Gửi sang Kho bạc? Sau khi gửi sẽ không sửa được.'))return openQD(r.id);await call('qd_send',{id:r.id});go('qd')}else{alert('Đã lưu');openQD(r.id)}})}
 function delQD(){if(confirm('Xoá quyết định này?'))run(async()=>{await call('qd_delete',{id:E.qd.id});go('qd')})}
-const kbLines=()=>E.dong.map(d=>({id:d.id,so_tien_kb:d.so_tien_kb}));
+const WA_TK=['9523','9527','9528'],tkOpt=s=>[...new Set(WA_TK.concat([s]))].map(t=>`<option ${t===s?'selected':''}>${t}</option>`).join('');
+const kbLines=()=>E.dong.map(d=>({id:d.id,so_tien_kb:d.so_tien_kb,tk95:d.tk95||CFG.tk95||'9527'}));
+function kbTkAll(v){if(!v)return;E.dong.forEach(d=>d.tk95=v);drawLines(false,true)}
 function kbCopy(){E.dong.forEach(d=>d.so_tien_kb=d.so_tien_xa);drawLines(false,true)}
 function kbDo(h){run(async()=>{if(h==='nhap'&&!confirm('Xác nhận đã nhập dự toán này vào TABMIS?'))return;await call('qd_xuly',{id:E.qd.id,hanh_dong:h,lines:kbLines()});go('qd')})}
 function kbTra(){const g=prompt('Lý do trả lại xã:');if(g===null)return;run(async()=>{await call('qd_xuly',{id:E.qd.id,hanh_dong:'tralai',ghi_chu:g});go('qd')})}
@@ -154,33 +157,31 @@ function savePC(){run(async()=>{await call('pc_save',{gdv:$('#pg').value,xas:[..
 
 /* ===== XUẤT WEBADI (nhập dự toán vào TABMIS) ===== */
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function waCfg(){const el=$('#wacfg');el.classList.toggle('hide');$('#wk').value=CFG.ma_kb||'';$('#wl').value=CFG.so_lo||'';$('#wd').value=today();$('#wn').checked=false}
-function waRead(){return{kb:(($('#wk')||{}).value||CFG.ma_kb||'').trim(),lo:(($('#wl')||{}).value||CFG.so_lo||'').trim(),ndkt:!!($('#wn')||{}).checked,ngay:(($('#wd')||{}).value)||today()}}
-function waSave(){run(async()=>{const c=waRead();CFG=await call('cfg_save',{ma_kb:c.kb,so_lo:c.lo});alert('Đã lưu mã KBNN và số hiệu lô')})}
+function waCfg(){const el=$('#wacfg');el.classList.toggle('hide');$('#wk').value=CFG.ma_kb||'';$('#wl').value=CFG.so_lo||'';$('#wt').value=CFG.tk95||'9527';$('#wd').value=today();$('#wn').checked=false;$('#wr').checked=false}
+function waRead(){return{kb:(($('#wk')||{}).value||CFG.ma_kb||'').trim(),lo:(($('#wl')||{}).value||CFG.so_lo||'').trim(),ndkt:!!($('#wn')||{}).checked,rev0:!!($('#wr')||{}).checked,tk95:(($('#wt')||{}).value)||CFG.tk95||'9527',ngay:(($('#wd')||{}).value)||today()}}
+function waSave(){run(async()=>{const c=waRead();CFG=await call('cfg_save',{ma_kb:c.kb,so_lo:c.lo,tk95:c.tk95});alert('Đã lưu mã KBNN, số hiệu lô và TK dự toán mặc định')})}
 const pad=(s,n)=>String(s==null||s===''?'0':s).trim().padStart(n,'0');
-function waGroups(items,c,nvc){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,B=[],miss=new Set(),noq=new Set();
- const lk={};nvc.forEach(r=>lk[pad(r.khoan,3)]=pad(r.loai,3));
+/* Cấp 0: 1 dòng 9111 tổng hợp + 9213 gộp theo Loại (mặc định Có 9111 / Nợ 9213 như mẫu; tích "Cấp 0: Nợ 9111 / Có 9213" để đảo chiều).
+   Cấp 4: từng dòng dự toán gồm Nợ 95xx (9523/9527/9528) + Có 9213, sắp theo thứ tự dòng, không gộp theo tài khoản 95xx. */
+function waUnits(items,c,nvc,mode){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,Us=[],miss=new Set(),noq=new Set();
+ const lk={};nvc.forEach(r=>lk[pad(r.khoan,3)]=pad(r.loai,3));const okTk=t=>/^95\d\d$/.test(String(t||''));
  items.forEach((it,qi)=>{const lo=`${c.kb}.KB.KSC.${ymd}.${c.lo}.${String(qi+1).padStart(2,'0')}`,tail=[ky,lo,'..02..'],xa=it.xa||{},kb=c.kb,cap=String(xa.cap_ns||'4'),qh=String(xa.ma_qhns||'').trim();
   if(!qh)noq.add(xa.ten_xa||it.qd.ma_xa);
-  const lines=[];
+  const ls=[];
   it.dong.forEach(l=>{const raw=(l.so_tien_kb!==''&&l.so_tien_kb!=null)?l.so_tien_kb:l.so_tien_xa,a=Math.round(Number(raw)||0);if(a<=0)return;
-   const ng=pad(l.nganh_kt,3),loai=lk[ng];if(!loai){miss.add(ng);return}
-   lines.push({a,loai,r:['O'].concat(['01','9527',c.ndkt?pad(l.ndkt,4):'0000',cap,String(l.ma_dvqhns).trim(),pad(xa.dbhc,5),pad(l.chuong,3),ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',a,''],tail)})});
-  // 9111: 1 dòng tổng hợp / quyết định; 9213: gộp theo Loại (2 dòng Nợ + Có / Loại); 9527: từng dòng dự toán
-  if(lines.length)B.push({lines,
-   hdr:s=>['O'].concat(['01','9111','0000','0','0000000','00000','000','000','00000',kb,'00','000','',s],tail),
-   r9213:(loai,s)=>[['O'].concat(['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000',s,''],tail),['O'].concat(['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000','',s],tail)]})});
+   const ng=pad(l.nganh_kt,3),loai=lk[ng];if(!loai){miss.add(ng);return}ls.push({a,loai,ng,l,tk:okTk(l.tk95)?String(l.tk95):(okTk(c.tk95)?c.tk95:'9527')})});
+  const r9213=(loai,no,co)=>['O'].concat(['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000',no,co],tail);
+  if(mode===0){if(!ls.length)return;const T=ls.reduce((s,x)=>s+x.a,0),rows=[['O'].concat(['01','9111','0000','0','0000000','00000','000','000','00000',kb,'00','000',c.rev0?T:'',c.rev0?'':T],tail)],by={};
+   ls.forEach(x=>by[x.loai]=(by[x.loai]||0)+x.a);Object.keys(by).forEach(L=>rows.push(r9213(L,c.rev0?'':by[L],c.rev0?by[L]:'')));Us.push({rows,n:ls.length})}
+  else ls.forEach(x=>{const l=x.l;Us.push({n:1,rows:[
+   ['O'].concat(['01',x.tk,c.ndkt?pad(l.ndkt,4):'0000',cap,String(l.ma_dvqhns).trim(),pad(xa.dbhc,5),pad(l.chuong,3),x.ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',x.a,''],tail),
+   r9213(x.loai,'',x.a)]})})});
  if(noq.size)throw new Error('Chưa có Mã QHNS của: '+[...noq].join(', ')+'. Vào Quản trị → Danh mục xã để bổ sung.');
  if(miss.size)throw new Error('Chưa có mã Khoản '+[...miss].join(', ')+' trong danh mục nhiệm vụ chi. Vào Quản trị → Danh mục nhiệm vụ chi để bổ sung.');
- return B}
+ return Us}
 const WA_ROWS_PER_FILE=140; // mẫu có 140 dòng (15..154)
-function waPack(blocks){const files=[[]];let used=0;
- blocks.forEach(b=>{let i=0;while(i<b.lines.length){const free=WA_ROWS_PER_FILE-used,seg=[],lo=new Set();
-  while(i<b.lines.length){const l=b.lines[i],nl=new Set(lo).add(l.loai);if(1+2*nl.size+seg.length+1>free)break;lo.add(l.loai);seg.push(l);i++}
-  if(!seg.length){files.push([]);used=0;continue}
-  const sum=seg.reduce((s,l)=>s+l.a,0),rows=[b.hdr(sum)];
-  [...lo].forEach(L=>rows.push(...b.r9213(L,seg.filter(l=>l.loai===L).reduce((s,l)=>s+l.a,0))));
-  seg.forEach(l=>rows.push(l.r));files[files.length-1].push(...rows);used+=rows.length}});
+function waPack(units){const files=[[]];let used=0;
+ units.forEach(u=>{if(used+u.rows.length>WA_ROWS_PER_FILE){files.push([]);used=0}files[files.length-1].push(...u.rows);used+=u.rows.length});
  return files.filter(f=>f.length)}
 const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function setCell(x,ref,v){return x.replace(new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)'),(m,s)=>{s=s||'';
@@ -191,14 +192,14 @@ async function waBuild(tpl,groups){const z=await JSZip.loadAsync(tpl);let x=awai
  const cols='BCDEFGHIJKLMNOPQRS'.split(''),rows=[].concat(...groups);
  x=x.replace(/(<row r="(\d+)"[^>]*>)([\s\S]*?)<\/row>/g,(m,open,r,body)=>{r=+r;if(r<15||r>154)return m;const v=rows[r-15]||[];cols.forEach((k,i)=>body=setCell(body,k+r,v[i]===undefined?'':v[i]));return open+body+'</row>'});
  z.file('xl/worksheets/sheet2.xml',x);return z.generateAsync({type:'blob',mimeType:'application/vnd.ms-excel.sheet.macroEnabled.12',compression:'DEFLATE'})}
-function waExport(ids){run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
- const c=waRead(),res0=await call('webadi_data',{ids}),B=waGroups(res0.items,c,res0.nvc||[]);if(!B.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
- const F=waPack(B),nl=B.reduce((s,b)=>s+b.lines.length,0),nr=F.reduce((s,f)=>s+f.length,0);
+function waExport(ids,mode){mode=mode===4?4:0;run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
+ const c=waRead(),res0=await call('webadi_data',{ids}),Us=waUnits(res0.items,c,res0.nvc||[],mode);if(!Us.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
+ const F=waPack(Us),nl=Us.reduce((s,u)=>s+u.n,0),nr=F.reduce((s,f)=>s+f.length,0);
  let res;try{res=await fetch('WebADI_mau.xlsm');if(!res.ok)throw 0}catch(e){throw new Error('Không tìm thấy file mẫu WebADI_mau.xlsm trên GitHub (cùng thư mục với index.html)')}
  const tpl=await res.arrayBuffer(),ymd=c.ngay.replace(/-/g,'');
  for(let i=0;i<F.length;i++){const blob=await waBuild(tpl,[F[i]]),a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=`WebADI_${ymd}_${i+1}.xlsm`;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
- alert(`Đã xuất ${F.length} file WebADI (${nl} dòng dự toán, ${nr} dòng bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
+  a.href=URL.createObjectURL(blob);a.download=`WebADI_C${mode}_${ymd}_${i+1}.xlsm`;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
+ alert(`Đã xuất ${F.length} file WebADI cấp ${mode} (${nl} dòng dự toán, ${nr} dòng bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
 /* ===== XUẤT PHIẾU NHẬP DỰ TOÁN (mẫu C6-01/NS) ===== */
 const dmy=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(s||'…')};
 const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
