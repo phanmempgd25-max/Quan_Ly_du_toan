@@ -153,28 +153,35 @@ function impFile(inp){const f=inp.files[0];if(!f)return;run(async()=>{const wb=X
 function savePC(){run(async()=>{await call('pc_save',{gdv:$('#pg').value,xas:[...document.querySelectorAll('#pcx input:checked')].map(i=>i.value)});alert('Đã lưu phân công');vAdmin()})}
 
 /* ===== XUẤT WEBADI (nhập dự toán vào TABMIS) ===== */
-const WA_GROUPS_PER_FILE=35; // mẫu có 140 dòng = 35 dòng dự toán x 4 bút toán
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function waCfg(){const el=$('#wacfg');el.classList.toggle('hide');$('#wk').value=CFG.ma_kb||'';$('#wl').value=CFG.so_lo||'';$('#wd').value=today();$('#wn').checked=false}
 function waRead(){return{kb:(($('#wk')||{}).value||CFG.ma_kb||'').trim(),lo:(($('#wl')||{}).value||CFG.so_lo||'').trim(),ndkt:!!($('#wn')||{}).checked,ngay:(($('#wd')||{}).value)||today()}}
 function waSave(){run(async()=>{const c=waRead();CFG=await call('cfg_save',{ma_kb:c.kb,so_lo:c.lo});alert('Đã lưu mã KBNN và số hiệu lô')})}
 const pad=(s,n)=>String(s==null||s===''?'0':s).trim().padStart(n,'0');
-function waGroups(items,c,nvc){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,G=[],miss=new Set(),noq=new Set();
+function waGroups(items,c,nvc){const[Y,M,D]=c.ngay.split('-'),ky=M+'-'+Y.slice(2),ymd=Y.slice(2)+M+D,B=[],miss=new Set(),noq=new Set();
  const lk={};nvc.forEach(r=>lk[pad(r.khoan,3)]=pad(r.loai,3));
- items.forEach((it,qi)=>{const lo=`${c.kb}.KB.KSC.${ymd}.${c.lo}.${String(qi+1).padStart(2,'0')}`,tail=[ky,lo,'..02..'],xa=it.xa||{};
-  if(!String(xa.ma_qhns||'').trim())noq.add(xa.ten_xa||it.qd.ma_xa);
+ items.forEach((it,qi)=>{const lo=`${c.kb}.KB.KSC.${ymd}.${c.lo}.${String(qi+1).padStart(2,'0')}`,tail=[ky,lo,'..02..'],xa=it.xa||{},kb=c.kb,cap=String(xa.cap_ns||'4'),qh=String(xa.ma_qhns||'').trim();
+  if(!qh)noq.add(xa.ten_xa||it.qd.ma_xa);
+  const lines=[];
   it.dong.forEach(l=>{const raw=(l.so_tien_kb!==''&&l.so_tien_kb!=null)?l.so_tien_kb:l.so_tien_xa,a=Math.round(Number(raw)||0);if(a<=0)return;
    const ng=pad(l.nganh_kt,3),loai=lk[ng];if(!loai){miss.add(ng);return}
-   const kb=c.kb,cap=String(xa.cap_ns||'4'),qh=String(xa.ma_qhns||'').trim();
-   G.push([
-    ['01','9111','0000','0','0000000','00000','000','000','00000',kb,'00','000','',a],
-    ['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000',a,''],
-    ['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000','',a],
-    ['01','9527',c.ndkt?pad(l.ndkt,4):'0000',cap,String(l.ma_dvqhns).trim(),pad(xa.dbhc,5),pad(l.chuong,3),ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',a,'']
-   ].map(r=>['O'].concat(r,tail)))})});
+   lines.push({a,loai,r:['O'].concat(['01','9527',c.ndkt?pad(l.ndkt,4):'0000',cap,String(l.ma_dvqhns).trim(),pad(xa.dbhc,5),pad(l.chuong,3),ng,pad(l.ctmt,5),kb,pad(l.nguon,2),'000',a,''],tail)})});
+  // 9111: 1 dòng tổng hợp / quyết định; 9213: gộp theo Loại (2 dòng Nợ + Có / Loại); 9527: từng dòng dự toán
+  if(lines.length)B.push({lines,
+   hdr:s=>['O'].concat(['01','9111','0000','0','0000000','00000','000','000','00000',kb,'00','000','',s],tail),
+   r9213:(loai,s)=>[['O'].concat(['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000',s,''],tail),['O'].concat(['01','9213','9999',cap,qh,'99999','999',loai,'99999',kb,'29','000','',s],tail)]})});
  if(noq.size)throw new Error('Chưa có Mã QHNS của: '+[...noq].join(', ')+'. Vào Quản trị → Danh mục xã để bổ sung.');
  if(miss.size)throw new Error('Chưa có mã Khoản '+[...miss].join(', ')+' trong danh mục nhiệm vụ chi. Vào Quản trị → Danh mục nhiệm vụ chi để bổ sung.');
- return G}
+ return B}
+const WA_ROWS_PER_FILE=140; // mẫu có 140 dòng (15..154)
+function waPack(blocks){const files=[[]];let used=0;
+ blocks.forEach(b=>{let i=0;while(i<b.lines.length){const free=WA_ROWS_PER_FILE-used,seg=[],lo=new Set();
+  while(i<b.lines.length){const l=b.lines[i],nl=new Set(lo).add(l.loai);if(1+2*nl.size+seg.length+1>free)break;lo.add(l.loai);seg.push(l);i++}
+  if(!seg.length){files.push([]);used=0;continue}
+  const sum=seg.reduce((s,l)=>s+l.a,0),rows=[b.hdr(sum)];
+  [...lo].forEach(L=>rows.push(...b.r9213(L,seg.filter(l=>l.loai===L).reduce((s,l)=>s+l.a,0))));
+  seg.forEach(l=>rows.push(l.r));files[files.length-1].push(...rows);used+=rows.length}});
+ return files.filter(f=>f.length)}
 const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function setCell(x,ref,v){return x.replace(new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)'),(m,s)=>{s=s||'';
  if(v===''||v==null)return `<c r="${ref}"${s} t="inlineStr" />`;
@@ -185,12 +192,13 @@ async function waBuild(tpl,groups){const z=await JSZip.loadAsync(tpl);let x=awai
  x=x.replace(/(<row r="(\d+)"[^>]*>)([\s\S]*?)<\/row>/g,(m,open,r,body)=>{r=+r;if(r<15||r>154)return m;const v=rows[r-15]||[];cols.forEach((k,i)=>body=setCell(body,k+r,v[i]===undefined?'':v[i]));return open+body+'</row>'});
  z.file('xl/worksheets/sheet2.xml',x);return z.generateAsync({type:'blob',mimeType:'application/vnd.ms-excel.sheet.macroEnabled.12',compression:'DEFLATE'})}
 function waExport(ids){run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
- const c=waRead(),res0=await call('webadi_data',{ids}),G=waGroups(res0.items,c,res0.nvc||[]);if(!G.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
+ const c=waRead(),res0=await call('webadi_data',{ids}),B=waGroups(res0.items,c,res0.nvc||[]);if(!B.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
+ const F=waPack(B),nl=B.reduce((s,b)=>s+b.lines.length,0),nr=F.reduce((s,f)=>s+f.length,0);
  let res;try{res=await fetch('WebADI_mau.xlsm');if(!res.ok)throw 0}catch(e){throw new Error('Không tìm thấy file mẫu WebADI_mau.xlsm trên GitHub (cùng thư mục với index.html)')}
- const tpl=await res.arrayBuffer(),n=Math.ceil(G.length/WA_GROUPS_PER_FILE),ymd=c.ngay.replace(/-/g,'');
- for(let i=0;i<n;i++){const blob=await waBuild(tpl,G.slice(i*WA_GROUPS_PER_FILE,(i+1)*WA_GROUPS_PER_FILE)),a=document.createElement('a');
+ const tpl=await res.arrayBuffer(),ymd=c.ngay.replace(/-/g,'');
+ for(let i=0;i<F.length;i++){const blob=await waBuild(tpl,[F[i]]),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=`WebADI_${ymd}_${i+1}.xlsm`;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
- alert(`Đã xuất ${n} file WebADI (${G.length} dòng dự toán, ${G.length*4} bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
+ alert(`Đã xuất ${F.length} file WebADI (${nl} dòng dự toán, ${nr} dòng bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
 /* ===== XUẤT PHIẾU NHẬP DỰ TOÁN (mẫu C6-01/NS) ===== */
 const dmy=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(s||'…')};
 const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
