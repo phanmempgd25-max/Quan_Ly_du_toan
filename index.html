@@ -119,7 +119,10 @@ async function vAdmin(){run(async()=>{const a=await call('ad_get');const gd=a.us
  <div class="card"><h3>Danh mục nhiệm vụ chi (Khoản – Loại)</h3><div class="row"><div><label>Khoản (ngành KT)</label><input id="nk" size="5"></div><div><label>Loại</label><input id="nl" size="5"></div><div style="flex:1"><label>Tên chỉ tiêu (nhiệm vụ chi)</label><input id="nt" style="width:100%"></div><button class="b" onclick="saveNvc()">Thêm / sửa</button>
  <div><label>Nhập từ Excel (file ThongTin.xlsx)</label><input type="file" id="fimp2" accept=".xlsx,.xls" onchange="impFile(this)"></div><div><label>Tìm</label><input id="ns" size="12" oninput="drawNvc()"></div></div>
  <div class="mu">Dùng để lấy mã Loại tương ứng với Khoản khi xuất WebADI (ví dụ Khoản 072 → Loại 070). Một file ThongTin.xlsx nhập được cả danh mục xã, khoản – loại và mã Kho bạc.</div><div class="tw" id="nvct" style="max-height:340px"></div></div>
- <div class="card"><h3>Thông số Kho bạc (WebADI)</h3><div class="row"><div><label>Mã KBNN</label><input id="ck" size="8" value="${esc(CFG.ma_kb)}"></div><div><label>Số hiệu lô</label><input id="cl" size="10" value="${esc(CFG.so_lo)}"></div><button class="b" onclick="saveCfg()">Lưu</button></div></div>
+ <div class="card"><h3>Thông số Kho bạc (WebADI)</h3><div class="row"><div><label>Mã KBNN</label><input id="ck" size="8" value="${esc(CFG.ma_kb)}"></div><div><label>Số hiệu lô</label><input id="cl" size="10" value="${esc(CFG.so_lo)}"></div></div>
+ <div class="row"><div><label>Bộ sổ</label><input id="hb" size="26" value="${esc(CFG.bo_so)}"></div><div><label>Đơn vị có quan hệ với ngân sách (tên phòng giao dịch)</label><input id="hp" size="34" value="${esc(CFG.ten_pgd)}"></div><div><label>Tên ngân sách</label><input id="hn" size="16" value="${esc(CFG.ten_ns)}"></div><div><label>Cơ sở dữ liệu</label><input id="hd" size="26" value="${esc(CFG.csdl)}"></div></div>
+ <div class="row"><div><label>Đọc 4 giá trị trên từ file WebADI tải từ TABMIS (.xlsm / .xlsx)</label><input type="file" id="fwa" accept=".xlsm,.xlsx" onchange="readWaHeader(this)"></div><button class="b" onclick="saveCfg()">Lưu</button></div>
+ <div class="mu">Bộ sổ, tên phòng giao dịch, tên ngân sách và cơ sở dữ liệu được ghi vào phần đầu của mọi file WebADI xuất ra. Phải đúng như giá trị trong danh sách của WebADI/TABMIS: cách chắc chắn nhất là đọc từ file WebADI của chính phòng giao dịch rồi bấm Lưu.</div></div>
  <div class="card"><h3>Phân công chuyên quản (giao dịch viên → các xã)</h3><div class="row"><div><label>Giao dịch viên</label><select id="pg" onchange="drawPC()">${gd.map(u=>`<option value="${esc(u.username)}">${esc(u.hoten||u.username)} (${esc(u.username)})</option>`).join('')}</select></div><button class="b" onclick="savePC()">Lưu phân công</button></div><div id="pcx" class="row"></div></div>`;drawPC();drawNvc()})}
 function drawPC(){const g=$('#pg').value,cur=AD.pc.filter(r=>r.gdv==g).map(r=>String(r.ma_xa));$('#pcx').innerHTML=AD.xa.map(x=>`<label style="display:flex;gap:4px;align-items:center;font-size:14px;color:inherit"><input type="checkbox" value="${esc(x.ma_xa)}" ${cur.includes(String(x.ma_xa))?'checked':''}>${esc(x.ten_xa)}</label>`).join('')}
 function editUser(i){const u=AD.users[i];$('#uu').value=u.username;$('#uh').value=u.hoten;$('#ur').value=u.role;if(u.ma_xa)$('#ux').value=u.ma_xa;$('#ua').value=String(u.active)==='0'?'0':'1';$('#up').value=''}
@@ -131,7 +134,7 @@ function drawNvc(){const q=($('#ns')||{}).value||'',s=q.toLowerCase();const l=AD
 function editNvc(k){const n=AD.nvc.find(x=>x.khoan==k);$('#nk').value=n.khoan;$('#nl').value=n.loai;$('#nt').value=n.ten_chi_tieu}
 function saveNvc(){run(async()=>{await call('nvc_save',{khoan:$('#nk').value,loai:$('#nl').value,ten_chi_tieu:$('#nt').value});await refreshInit();vAdmin()})}
 function delNvc(k){if(confirm('Xoá khoản '+k+' khỏi danh mục?'))run(async()=>{await call('nvc_delete',{khoan:k});await refreshInit();vAdmin()})}
-function saveCfg(){run(async()=>{CFG=await call('cfg_save',{ma_kb:$('#ck').value,so_lo:$('#cl').value});alert('Đã lưu thông số Kho bạc')})}
+function saveCfg(){run(async()=>{CFG=await call('cfg_save',{ma_kb:$('#ck').value,so_lo:$('#cl').value,bo_so:$('#hb').value,ten_pgd:$('#hp').value,ten_ns:$('#hn').value,csdl:$('#hd').value});alert('Đã lưu thông số Kho bạc và tiêu đề WebADI')})}
 /* Nhập danh mục từ Excel: tự nhận khối "Mã TCNS | Tên đơn vị TCNS | Cấp NS | ĐBHC", khối "Khoản | Loại | Tên chỉ tiêu" và ô "Kho bạc | 2475" */
 const nz=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase().replace(/\s+/g,' ').trim();
 function parseThongTin(sheets){const xa=[],nvc=[];let kb='';
@@ -192,16 +195,28 @@ function setCell(x,ref,v){return x.replace(new RegExp('<c r="'+ref+'"( s="\\d+")
  if(v===''||v==null)return `<c r="${ref}"${s} t="inlineStr" />`;
  if(typeof v==='number')return `<c r="${ref}"${s} t="n"><v>${v}</v></c>`;
  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`})}
-async function waBuild(tpl,groups){const z=await JSZip.loadAsync(tpl);let x=await z.file('xl/worksheets/sheet2.xml').async('string');
+const xd=s=>String(s).replace(/&#x([0-9a-fA-F]+);/g,(m,n)=>String.fromCodePoint(parseInt(n,16))).replace(/&#(\d+);/g,(m,n)=>String.fromCodePoint(+n)).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+async function waSheet(z){const names=Object.keys(z.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+ for(const n of names){const x=await z.file(n).async('string');if(x.includes('Bộ sổ')&&x.includes('Mã quỹ'))return{name:n,x}}
+ const n=names.includes('xl/worksheets/sheet2.xml')?'xl/worksheets/sheet2.xml':names[0];return{name:n,x:await z.file(n).async('string')}}
+function cellText(x,ref,ss){const m=x.match(new RegExp('<c r="'+ref+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'));if(!m||!m[2])return'';const inner=m[2],is=inner.match(/<is>[\s\S]*?<\/is>/);
+ if(is)return xd([...is[0].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(a=>a[1]).join(''));const v=inner.match(/<v>([\s\S]*?)<\/v>/);if(!v)return'';return/t="s"/.test(m[1])?(ss[+v[1]]||''):xd(v[1])}
+function readWaHeader(inp){const f=inp.files[0];if(!f)return;run(async()=>{const z=await JSZip.loadAsync(await f.arrayBuffer()),{x}=await waSheet(z);
+ const sf=z.file('xl/sharedStrings.xml'),ss=sf?[...(await sf.async('string')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>xd([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(a=>a[1]).join(''))):[];
+ const v={hb:cellText(x,'G5',ss),hp:cellText(x,'I11',ss),hn:cellText(x,'I10',ss),hd:cellText(x,'G4',ss)};
+ if(!v.hb&&!v.hp)throw new Error('Không đọc được Bộ sổ / Đơn vị trong file này. Hãy chọn file WebADI tải từ TABMIS (dạng .xlsm hoặc .xlsx).');
+ Object.keys(v).forEach(k=>{if(v[k])$('#'+k).value=v[k]});inp.value='';alert('Đã đọc từ file:\nBộ sổ: '+v.hb+'\nĐơn vị: '+v.hp+'\nTên ngân sách: '+v.hn+'\nCơ sở dữ liệu: '+v.hd+'\n\nBấm "Lưu" để áp dụng cho mọi file WebADI.')})}
+async function waBuild(tpl,groups,hdr){hdr=hdr||{};const z=await JSZip.loadAsync(tpl),sh=await waSheet(z);let x=sh.x;
  const cols='BCDEFGHIJKLMNOPQRS'.split(''),rows=[].concat(...groups);
  x=x.replace(/(<row r="(\d+)"[^>]*>)([\s\S]*?)<\/row>/g,(m,open,r,body)=>{r=+r;if(r<15||r>154)return m;const v=rows[r-15]||[];cols.forEach((k,i)=>body=setCell(body,k+r,v[i]===undefined?'':v[i]));return open+body+'</row>'});
- z.file('xl/worksheets/sheet2.xml',x);return z.generateAsync({type:'blob',mimeType:'application/vnd.ms-excel.sheet.macroEnabled.12',compression:'DEFLATE'})}
+ [['G5',hdr.bo_so],['I11',hdr.ten_pgd],['I10',hdr.ten_ns],['G4',hdr.csdl]].forEach(([r,v])=>{if(v&&String(v).trim())x=setCell(x,r,String(v).trim())});
+ z.file(sh.name,x);return z.generateAsync({type:'blob',mimeType:'application/vnd.ms-excel.sheet.macroEnabled.12',compression:'DEFLATE'})}
 function waExport(ids,mode){mode=mode===4?4:mode==='all'?'all':0;run(async()=>{ids=ids||[...document.querySelectorAll('.ck:checked')].map(c=>c.value);if(!ids.length)throw new Error('Chưa tích chọn quyết định nào');
  const c=waRead();c.useKb=U.role!=='xa';const res0=await call('webadi_data',{ids,mode}),Us=waUnits(res0.items,c,res0.nvc||[],mode);if(!Us.length)throw new Error('Các quyết định đã chọn không có dòng số tiền > 0');
  const F=waPack(Us),nl=Us.reduce((s,u)=>s+u.n,0),nr=F.reduce((s,f)=>s+f.length,0);
  let res;try{res=await fetch('WebADI_mau.xlsm');if(!res.ok)throw 0}catch(e){throw new Error('Không tìm thấy file mẫu WebADI_mau.xlsm trên GitHub (cùng thư mục với index.html)')}
  const tpl=await res.arrayBuffer(),ymd=c.ngay.replace(/-/g,'');
- for(let i=0;i<F.length;i++){const blob=await waBuild(tpl,[F[i]]),a=document.createElement('a');
+ for(let i=0;i<F.length;i++){const blob=await waBuild(tpl,[F[i]],res0.cfg||CFG),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=`WebADI_${mode==='all'?'ALL':'C'+mode}_${ymd}_${i+1}.xlsm`;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
  alert(`Đã xuất ${F.length} file WebADI ${WA_LAB[mode]} (${nl} dòng dự toán, ${nr} dòng bút toán). Mở file bằng Excel có add-in Oracle WebADI rồi Tải lên TABMIS.`)})}
 /* ===== XUẤT PHIẾU NHẬP DỰ TOÁN (mẫu C6-01/NS) ===== */
